@@ -19,6 +19,12 @@ test.each(['../src/index', '../dist/index'])(
     }});
     drizzleMySql({ host: 'localhost', user: 'test', database: 'example', schema: { table199 } });
     drizzleMySql({ url: 'mysql://localhost/example', connectionLimit: 5, schema: { table199 } });
+    class InsertQuery extends (db.query(table199).constructor as typeof import('${entry}').MySqlQuery<typeof table199>) {
+      check() {
+        // @ts-expect-error 자동완성용 미완성 속성
+        this.add({ na/*addCompletion*/ });
+      }
+    }
     const a = db.a.table199('a');
     db./*members*/s;
     db.a./*aliases*/table199;
@@ -583,6 +589,7 @@ test.each(['../src/index', '../dist/index'])(
         directNext: ['id', 'name', 'extra0', 'extra199'],
         members: ['columns', 'query', 'current', 'eq'],
         aliases: ['table0', 'table199'],
+        addCompletion: ['name'],
         columns: ['id', 'name'],
         nestedColumns: ['id', 'name', 'extra0', 'extra199'],
         thirdGroup: ['id', 'name', 'extra199'],
