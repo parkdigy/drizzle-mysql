@@ -1681,6 +1681,18 @@ type JoinedQuery<
   }
     ? RestoreSelect<TNext>
     : never;
+type RowRemovingSelectMethod = 'groupBy' | 'having' | 'offset' | 'limit';
+type PreserveSelectClauses<TCurrent, TNext> = Omit<TNext, Exclude<RowRemovingSelectMethod, keyof TCurrent>>;
+type SelectClauseMethods<TTable extends MySqlTable | Subquery, TSelection extends FieldSet | undefined> = {
+  where<TCurrent>(this: TCurrent, condition: TableWhere<TTable>): Omit<TCurrent, 'where'>;
+  having<TCurrent>(this: TCurrent, condition: HavingCondition<TTable, TSelection>): Omit<TCurrent, 'having'>;
+  groupBy<TCurrent>(this: TCurrent, builder: GroupByCallback<TTable, TSelection>): Omit<TCurrent, 'groupBy'>;
+  groupBy<TCurrent>(this: TCurrent, ...columns: OrderByValue[]): Omit<TCurrent, 'groupBy'>;
+  orderBy<TCurrent>(this: TCurrent, builder: OrderByCallback<TTable>): Omit<TCurrent, 'orderBy'>;
+  orderBy<TCurrent>(this: TCurrent, ...columns: OrderByInput[]): Omit<TCurrent, 'orderBy'>;
+  limit<TCurrent = SelectFrom<TTable, TSelection>>(this: TCurrent, value: number | Placeholder): Omit<TCurrent, 'limit'>;
+  offset<TCurrent = SelectFrom<TTable, TSelection>>(this: TCurrent, value: number | Placeholder): Omit<TCurrent, 'offset'>;
+};
 type JoinedSelect<
   TTable extends MySqlTable | Subquery,
   TSelection extends FieldSet | undefined,
@@ -1697,47 +1709,37 @@ type JoinedSelect<
   | 'offset'
   | keyof SelectJoinMethods<TTable, TSelection, JoinedQuery<TQuery, TKind, TJoinedTable>>
 > &
-  SelectJoinMethods<TTable, TSelection, JoinedQuery<TQuery, TKind, TJoinedTable>> & {
-    where(condition: TableWhere<TTable>): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'where'>;
-    having(
-      condition: HavingCondition<TTable, TSelection>
-    ): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'having'>;
-    groupBy(
-      builder: GroupByCallback<TTable, TSelection>
-    ): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'groupBy'>;
-    groupBy(...columns: OrderByValue[]): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'groupBy'>;
-    orderBy(
-      builder: OrderByCallback<TTable>
-    ): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'orderBy'>;
-    orderBy(...columns: OrderByInput[]): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'orderBy'>;
-    limit(value: number | Placeholder): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'limit'>;
-    offset(value: number | Placeholder): Omit<JoinedSelect<TTable, TSelection, TJoinedTable, TKind, TQuery>, 'offset'>;
-  };
+  SelectJoinMethods<TTable, TSelection, JoinedQuery<TQuery, TKind, TJoinedTable>> &
+  SelectClauseMethods<TTable, TSelection>;
 type SelectJoinMethods<
   TTable extends MySqlTable | Subquery,
   TSelection extends FieldSet | undefined,
   TQuery extends AnyMySqlSelectQueryBuilder = SelectQueryBase<TTable, TSelection>,
 > = {
-  innerJoin<TJoinedTable extends Joinable>(
+  innerJoin<TCurrent, TJoinedTable extends Joinable>(
+    this: TCurrent,
     table: TJoinedTable,
     on: JoinCondition<TTable, TSelection, TJoinedTable>
-  ): JoinedSelect<TTable, TSelection, TJoinedTable, 'inner', TQuery>;
-  leftJoin<TJoinedTable extends Joinable>(
+  ): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'inner', TQuery>>;
+  leftJoin<TCurrent, TJoinedTable extends Joinable>(
+    this: TCurrent,
     table: TJoinedTable,
     on: JoinCondition<TTable, TSelection, TJoinedTable>
-  ): JoinedSelect<TTable, TSelection, TJoinedTable, 'left', TQuery>;
-  rightJoin<TJoinedTable extends Joinable>(
+  ): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'left', TQuery>>;
+  rightJoin<TCurrent, TJoinedTable extends Joinable>(
+    this: TCurrent,
     table: TJoinedTable,
     on: JoinCondition<TTable, TSelection, TJoinedTable>
-  ): JoinedSelect<TTable, TSelection, TJoinedTable, 'right', TQuery>;
-  crossJoin<TJoinedTable extends Joinable>(
+  ): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'right', TQuery>>;
+  crossJoin<TCurrent, TJoinedTable extends Joinable>(
+    this: TCurrent,
     table: TJoinedTable
-  ): JoinedSelect<TTable, TSelection, TJoinedTable, 'cross', TQuery>;
+  ): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'cross', TQuery>>;
 };
 
 export type SelectCountFrom<TTable extends MySqlTable, TName extends string | undefined> = SelectFrom<
   TTable,
-  TName extends string ? Record<TName, SQL<number>> : { cnt: SQL<number> }
+  TName extends string ? Record<TName, CountSelection> : { cnt: CountSelection }
 >;
 
 export type SelectFrom<TTable extends MySqlTable | Subquery, TSelection extends FieldSet | undefined> = Omit<
@@ -1755,20 +1757,14 @@ export type SelectFrom<TTable extends MySqlTable | Subquery, TSelection extends 
   | 'except'
   | keyof SelectJoinMethods<TTable, TSelection>
 > &
-  SelectJoinMethods<TTable, TSelection> & {
+  SelectJoinMethods<TTable, TSelection> &
+  SelectClauseMethods<TTable, TSelection> & {
     $dynamic(): DynamicSelect<SelectQueryBase<TTable, TSelection>, TTable>;
     union: SelectSetOperatorMethod<SelectQueryBase<TTable, TSelection>, TTable>;
     unionAll: SelectSetOperatorMethod<SelectQueryBase<TTable, TSelection>, TTable>;
     intersect: SelectSetOperatorMethod<SelectQueryBase<TTable, TSelection>, TTable>;
     except: SelectSetOperatorMethod<SelectQueryBase<TTable, TSelection>, TTable>;
-    where(condition: TableWhere<TTable>): Omit<SelectFrom<TTable, TSelection>, 'where'>;
-    having(condition: HavingCondition<TTable, TSelection>): Omit<SelectFrom<TTable, TSelection>, 'having'>;
-    groupBy(builder: GroupByCallback<TTable, TSelection>): Omit<SelectFrom<TTable, TSelection>, 'groupBy'>;
-    groupBy(...columns: OrderByValue[]): Omit<SelectFrom<TTable, TSelection>, 'groupBy'>;
-    orderBy(builder: OrderByCallback<TTable>): Omit<SelectFrom<TTable, TSelection>, 'orderBy'>;
-    orderBy(...columns: OrderByInput[]): Omit<SelectFrom<TTable, TSelection>, 'orderBy'>;
-    limit(value: number | Placeholder): Omit<SelectFrom<TTable, TSelection>, 'limit'>;
-    offset(value: number | Placeholder): Omit<SelectFrom<TTable, TSelection>, 'offset'>;
+
   };
 
 type FindResult<TTable extends MySqlTable, TSelection extends FieldSet | undefined> =
@@ -1870,8 +1866,11 @@ type BaseWhere<TQuery> = SQL | undefined | ((query: WhereQuery<TQuery>) => SQL |
 type FieldSet = SelectedFields<MySqlColumn, MySqlTable>;
 // normalizeFields는 이름이 붙은 SQL 표현식을 런타임에 .as(name)으로 변환한다.
 // 빌더 타입도 이 변환을 반영해야 서브쿼리에서 해당 필드를 참조할 수 있다.
+declare const countSelectionMarker: unique symbol;
+type CountSelection = SQL<number> & { readonly [countSelectionMarker]: true };
+type CountAliased = SQL.Aliased<number> & { readonly [countSelectionMarker]: true };
 type AliasedSelection<T extends FieldSet> = {
-  [K in keyof T]: T[K] extends SQL<infer D> ? SQL.Aliased<D> : T[K];
+  [K in keyof T]: T[K] extends CountSelection ? CountAliased : T[K] extends SQL<infer D> ? SQL.Aliased<D> : T[K];
 };
 type MixedSelection<TTable extends MySqlTable> = Record<
   string,
@@ -1978,9 +1977,14 @@ type ResolveSubqueryFieldValue<T extends Subquery, V> = V extends SourceColumnNa
     ? V
     : V extends SQLWrapper<infer D>
       ? V extends { _: { result: unknown } }
-        ? SQL.Aliased<SelectBuilderFieldData<V> | null>
+        ? SQL.Aliased<SelectBuilderFieldData<V> | ScalarSubqueryNull<V>>
         : SQL.Aliased<D>
       : never;
+// 동적 빌더에서는 이미 호출한 절을 타입만으로 판별할 수 없다.
+type ScalarSubqueryNull<T> = T extends { _: { selection: infer S; dynamic: false } } &
+  Record<RowRemovingSelectMethod, unknown>
+  ? S[keyof S] extends CountAliased ? never : null
+  : null;
 type SubqueryFieldData<F> = F extends MySqlColumn
   ? F['_']['data'] | (F['_']['notNull'] extends true ? never : null)
   : F extends SQL<infer D> | SQL.Aliased<infer D>
