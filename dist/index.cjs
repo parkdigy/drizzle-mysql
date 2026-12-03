@@ -1151,6 +1151,19 @@ class MySqlQuery {
         return native.or(...[options, ...conditions].filter((condition) => condition !== false));
     }
 }
+function getSqlDecoder(field) {
+    return field.decoder;
+}
+function normalizeSqlSelection(field) {
+    const first = field.queryChunks[0];
+    const select = native.is(first, native.StringChunk) ? /^\s*(\(\s*)*select\b/i.exec(first.value) : null;
+    const hasAliasColumn = field.queryChunks.some((chunk) => native.is(chunk, mysqlCore.MySqlColumn) && native.isTableAlias(native.getColumnTable(chunk)));
+    if (!select && !hasAliasColumn)
+        return field;
+    // Drizzle은 단일 테이블 SELECT에서 최상위 컬럼의 접두사를 제거하므로 표현식을 중첩한다.
+    const expression = select && !select[1] ? native.sql `(${field})` : native.sql `${field}`;
+    return expression.mapWith(getSqlDecoder(field));
+}
 const normalizeFields = (fields, table) => {
     if (fields === undefined)
         return undefined;
@@ -1182,20 +1195,24 @@ const normalizeFields = (fields, table) => {
             const decoder = native.is(column, mysqlCore.MySqlColumn)
                 ? column
                 : native.is(column, native.SQL.Aliased)
-                    ? column.sql.decoder
+                    ? getSqlDecoder(column.sql)
                     : (value) => value;
             result[name] = native.sql `${column}`.mapWith(decoder).as(name);
             continue;
         }
         if (native.is(field, native.SQL)) {
-            result[name] = field.as(name);
+            result[name] = normalizeSqlSelection(field).as(name);
             continue;
         }
         if (native.is(field, native.SQL.Aliased)) {
             const isSelectionField = field.isSelectionField;
             if (isSelectionField && field.fieldAlias !== name) {
-                const decoder = field.sql.decoder;
-                result[name] = native.sql `${field}`.mapWith(decoder).as(name);
+                result[name] = native.sql `${field}`.mapWith(getSqlDecoder(field.sql)).as(name);
+            }
+            else if (!isSelectionField) {
+                const expression = normalizeSqlSelection(field.sql);
+                if (expression !== field.sql)
+                    result[name] = expression.as(field.fieldAlias);
             }
             continue;
         }

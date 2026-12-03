@@ -2,6 +2,10 @@ import { avg as aggregateAvg, avgDistinct as aggregateAvgDistinct, sum, sumDisti
 import { coalesce, type CoalesceOutput, type CoalesceDecoder } from './coalesce';
 import {
   SQL,
+  StringChunk,
+  isTableAlias,
+  getColumnTable,
+  type DriverValueDecoder,
   isTable,
   is,
   sql,
@@ -2122,6 +2126,23 @@ type MergeFields<T extends readonly FieldInput[], Result = {}> = T extends reado
       ? { [P in keyof Result]: Result[P] }
       : never;
 
+function getSqlDecoder(field: SQL): DriverValueDecoder<unknown, unknown> {
+  return (field as SQL & { decoder: DriverValueDecoder<unknown, unknown> }).decoder;
+}
+
+function normalizeSqlSelection(field: SQL): SQL {
+  const first = field.queryChunks[0];
+  const select = is(first, StringChunk) ? /^\s*(\(\s*)*select\b/i.exec(first.value) : null;
+  const hasAliasColumn = field.queryChunks.some(
+    (chunk) => is(chunk, MySqlColumn) && isTableAlias(getColumnTable(chunk))
+  );
+  if (!select && !hasAliasColumn) return field;
+
+  // Drizzle은 단일 테이블 SELECT에서 최상위 컬럼의 접두사를 제거하므로 표현식을 중첩한다.
+  const expression = select && !select[1] ? sql`(${field})` : sql`${field}`;
+  return expression.mapWith(getSqlDecoder(field));
+}
+
 const normalizeFields = (fields: unknown, table?: MySqlTable | Subquery): FieldSet | undefined => {
   if (fields === undefined) return undefined;
   const groups = Array.isArray(fields) ? fields : [fields];
@@ -2149,20 +2170,22 @@ const normalizeFields = (fields: unknown, table?: MySqlTable | Subquery): FieldS
       const decoder = is(column, MySqlColumn)
         ? column
         : is(column, SQL.Aliased)
-          ? (column.sql as unknown as { decoder: { mapFromDriverValue(value: unknown): unknown } }).decoder
+          ? getSqlDecoder(column.sql)
           : (value: unknown) => value;
       result[name] = sql`${column}`.mapWith(decoder).as(name);
       continue;
     }
     if (is(field, SQL)) {
-      result[name] = field.as(name);
+      result[name] = normalizeSqlSelection(field).as(name);
       continue;
     }
     if (is(field, SQL.Aliased)) {
       const isSelectionField = (field as SQL.Aliased & { isSelectionField?: boolean }).isSelectionField;
       if (isSelectionField && field.fieldAlias !== name) {
-        const decoder = (field.sql as unknown as { decoder: { mapFromDriverValue(value: unknown): unknown } }).decoder;
-        result[name] = sql`${field}`.mapWith(decoder).as(name);
+        result[name] = sql`${field}`.mapWith(getSqlDecoder(field.sql)).as(name);
+      } else if (!isSelectionField) {
+        const expression = normalizeSqlSelection(field.sql);
+        if (expression !== field.sql) result[name] = expression.as(field.fieldAlias);
       }
       continue;
     }

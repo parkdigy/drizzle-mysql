@@ -1,4 +1,4 @@
-import*as native from'drizzle-orm';import {sql,is,SQL,Subquery,isTable,getTableColumns,min as min$1,max as max$1,asc as asc$1,desc as desc$1,count,eq,and,or,defineRelations}from'drizzle-orm';export{asc,count,countDistinct,desc,exists,not,notExists}from'drizzle-orm';import mysql from'mysql2/promise';import {drizzle}from'drizzle-orm/mysql2';import {mysql2Codecs}from'drizzle-orm/mysql2/codecs';import {MySqlTable,mysqlTable as mysqlTable$1,alias as alias$1,getTableConfig,MySqlSelectBase,MySqlColumn}from'drizzle-orm/mysql-core';export{bigint,binary,blob,boolean,char,check,customType,date,datetime,decimal,double,float,foreignKey,index,int,json,longblob,longtext,mediumblob,mediumint,mediumtext,mysqlDatabase,mysqlEnum,mysqlSchema,mysqlTableCreator,mysqlView,primaryKey,real,serial,smallint,text,time,timestamp,tinyblob,tinyint,tinytext,unique,uniqueIndex,varbinary,varchar,year}from'drizzle-orm/mysql-core';import {AsyncLocalStorage}from'node:async_hooks';import {alias}from'drizzle-orm/mysql-core/alias';import {MySqlColumnBuilder}from'drizzle-orm/mysql-core/columns/common';function createMappedSql(decoder) {
+import*as native from'drizzle-orm';import {sql,is,SQL,Subquery,isTable,getTableColumns,min as min$1,max as max$1,asc as asc$1,desc as desc$1,count,eq,and,or,StringChunk,isTableAlias,getColumnTable,defineRelations}from'drizzle-orm';export{asc,count,countDistinct,desc,exists,not,notExists}from'drizzle-orm';import mysql from'mysql2/promise';import {drizzle}from'drizzle-orm/mysql2';import {mysql2Codecs}from'drizzle-orm/mysql2/codecs';import {MySqlTable,mysqlTable as mysqlTable$1,alias as alias$1,getTableConfig,MySqlSelectBase,MySqlColumn}from'drizzle-orm/mysql-core';export{bigint,binary,blob,boolean,char,check,customType,date,datetime,decimal,double,float,foreignKey,index,int,json,longblob,longtext,mediumblob,mediumint,mediumtext,mysqlDatabase,mysqlEnum,mysqlSchema,mysqlTableCreator,mysqlView,primaryKey,real,serial,smallint,text,time,timestamp,tinyblob,tinyint,tinytext,unique,uniqueIndex,varbinary,varchar,year}from'drizzle-orm/mysql-core';import {AsyncLocalStorage}from'node:async_hooks';import {alias}from'drizzle-orm/mysql-core/alias';import {MySqlColumnBuilder}from'drizzle-orm/mysql-core/columns/common';function createMappedSql(decoder) {
     return (first, ...values) => {
         const expression = Array.isArray(first)
             ? sql(first, ...values)
@@ -1151,6 +1151,19 @@ class MySqlQuery {
         return or(...[options, ...conditions].filter((condition) => condition !== false));
     }
 }
+function getSqlDecoder(field) {
+    return field.decoder;
+}
+function normalizeSqlSelection(field) {
+    const first = field.queryChunks[0];
+    const select = is(first, StringChunk) ? /^\s*(\(\s*)*select\b/i.exec(first.value) : null;
+    const hasAliasColumn = field.queryChunks.some((chunk) => is(chunk, MySqlColumn) && isTableAlias(getColumnTable(chunk)));
+    if (!select && !hasAliasColumn)
+        return field;
+    // Drizzle은 단일 테이블 SELECT에서 최상위 컬럼의 접두사를 제거하므로 표현식을 중첩한다.
+    const expression = select && !select[1] ? sql `(${field})` : sql `${field}`;
+    return expression.mapWith(getSqlDecoder(field));
+}
 const normalizeFields = (fields, table) => {
     if (fields === undefined)
         return undefined;
@@ -1182,20 +1195,24 @@ const normalizeFields = (fields, table) => {
             const decoder = is(column, MySqlColumn)
                 ? column
                 : is(column, SQL.Aliased)
-                    ? column.sql.decoder
+                    ? getSqlDecoder(column.sql)
                     : (value) => value;
             result[name] = sql `${column}`.mapWith(decoder).as(name);
             continue;
         }
         if (is(field, SQL)) {
-            result[name] = field.as(name);
+            result[name] = normalizeSqlSelection(field).as(name);
             continue;
         }
         if (is(field, SQL.Aliased)) {
             const isSelectionField = field.isSelectionField;
             if (isSelectionField && field.fieldAlias !== name) {
-                const decoder = field.sql.decoder;
-                result[name] = sql `${field}`.mapWith(decoder).as(name);
+                result[name] = sql `${field}`.mapWith(getSqlDecoder(field.sql)).as(name);
+            }
+            else if (!isSelectionField) {
+                const expression = normalizeSqlSelection(field.sql);
+                if (expression !== field.sql)
+                    result[name] = expression.as(field.fieldAlias);
             }
             continue;
         }

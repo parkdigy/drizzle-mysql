@@ -97,6 +97,34 @@ test('서브쿼리 표현식을 다른 결과 키로 선택하면 새 별칭과 
   expect(db.select(source, { sales_amount: source.sales_amount }).toSQL().sql).not.toContain('as `sales_amount` as');
 });
 
+test('상관 서브쿼리에서 바깥 SELECT의 테이블 별칭을 유지한다', () => {
+  const expression = db.sqlString`select name from users where id = ${u.id} and name = ${'Ada'} limit 1`;
+  const result = db.select(u, [db.col(u, 'id', 'name'), { val: expression }]);
+  expect(result.toSQL()).toEqual({
+    sql: 'select `id`, `name`, (select name from users where id = `u`.`id` and name = ? limit 1) as `val` from `users` `u`',
+    params: ['Ada'],
+  });
+  expect(db.select(u, { val: expression.as('val') }).toSQL().sql).toContain(
+    '(select name from users where id = `u`.`id` and name = ? limit 1) as `val`'
+  );
+  const wrapped = db.sql`(select name from users where id = ${u.id})`;
+  expect(db.select(u, { val: wrapped }).toSQL().sql).toBe(
+    'select (select name from users where id = `u`.`id`) as `val` from `users` `u`'
+  );
+  const inline = db.sql`select name from users where id = ${u.id} and name = ${"O'Brien"} limit 1`.inlineParams();
+  const decoder = jest.fn(String);
+  const decoded = db.select(u, { val: inline.mapWith(decoder).as('val') });
+  expect(decoded.toSQL()).toEqual({
+    sql: "select (select name from users where id = `u`.`id` and name = 'O''Brien' limit 1) as `val` from `users` `u`",
+    params: [],
+  });
+  const selected = (decoded as unknown as {
+    getSelectedFields(): { val: { sql: { decoder: { mapFromDriverValue(value: unknown): unknown } } } };
+  }).getSelectedFields();
+  expect(selected.val.sql.decoder.mapFromDriverValue(42)).toBe('42');
+  expect(decoder).toHaveBeenCalledWith(42);
+});
+
 test('연결 select는 테이블명과 alias에서 기존 선택 및 빌더 동작을 유지한다', () => {
   expect(db.select('users').toSQL()).toEqual(db.query(users).select().toSQL());
   expect(db.select(u).toSQL()).toEqual(db.query(users).select(u).toSQL());
