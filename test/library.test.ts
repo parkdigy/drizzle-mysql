@@ -452,6 +452,43 @@ test('잘못된 페이지 번호를 거부한다', async () => {
   await expect(db.paginate(db.query(user).select(), 0, 10)).rejects.toThrow(RangeError);
 });
 
+test('페이지 결과에 JOIN 쿼리에서 선택한 컬럼 타입이 유지된다', async () => {
+  const u = db.a.user('u');
+  const other = db.a.user('other');
+  const query = db
+    .query(user)
+    .select(u, [db.col(u, 'id'), db.col(other, 'displayName as otherName')])
+    .leftJoin(other, db.eq(u.id, other.id))
+    .where(db.eq(u, { id: 1 }))
+    .orderBy(u.id);
+
+  // Legacy structural builders only expose a thenable after limit/offset.
+  const wrapped = {
+    as: (alias: string) => query.as(alias),
+    limit: (limit: number) => {
+      const limited = query.limit(limit);
+      return { offset: (offset: number) => limited.offset(offset) };
+    },
+  };
+  const paginated = db.paginate(query, 0, 10);
+  const legacy = db.paginate(wrapped, 0, 10);
+
+  if (false) {
+    const { data } = await paginated;
+    const rows: Awaited<typeof query> = data;
+    const name: string | null | undefined = data[0]?.otherName;
+    // @ts-expect-error 선택하지 않은 컬럼은 페이지 결과에 포함되지 않는다
+    data[0]?.displayName;
+    const legacyRows: Awaited<typeof query> = (await legacy).data;
+    void [rows, name, legacyRows];
+  }
+
+  await Promise.all([
+    expect(paginated).rejects.toThrow(RangeError),
+    expect(legacy).rejects.toThrow(RangeError),
+  ]);
+});
+
 test.each(['as', 'AS', 'As', 'aS'] as const)('컬럼 별칭의 %s 키워드를 대소문자 구분 없이 처리한다', (keyword) => {
   const q = db.query(user);
   const alias = db.a.user('u');

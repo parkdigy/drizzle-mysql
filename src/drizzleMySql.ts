@@ -223,14 +223,26 @@ function createConnection<TSchema extends Record<string, MySqlTable>>(options: D
       connection.release();
     }
   };
-  const paginate = async <TResult extends unknown[]>(
-    builder: {
-      limit(limit: number): { offset(offset: number): PromiseLike<TResult> };
-      as(alias: string): Subquery;
-    },
+  type PageableSelect<TResult extends unknown[]> = {
+    limit(limit: number): { offset(offset: number): PromiseLike<TResult> };
+    as(alias: string): Subquery;
+  };
+  type PageResult<TResult extends unknown[]> = {
+    data: Awaited<TResult>;
+    paging: { current_page: number; per_page: number; last_page: number; total: number; from: number; to: number };
+  };
+  // Fluent select methods use a generic `this`; infer rows from the builder's own `then`.
+  async function paginate<TResult extends unknown[]>(
+    builder: PromiseLike<TResult> & PageableSelect<NoInfer<TResult>>,
     page: number,
     limit: number
-  ) => {
+  ): Promise<PageResult<TResult>>;
+  async function paginate<TResult extends unknown[]>(
+    builder: PageableSelect<TResult>,
+    page: number,
+    limit: number
+  ): Promise<PageResult<TResult>>;
+  async function paginate<TResult extends unknown[]>(builder: PageableSelect<TResult>, page: number, limit: number) {
     if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1) {
       throw new RangeError('page and limit must be positive integers');
     }
@@ -251,7 +263,7 @@ function createConnection<TSchema extends Record<string, MySqlTable>>(options: D
         to: offset + data.length,
       },
     };
-  };
+  }
   return {
     current,
     trans,

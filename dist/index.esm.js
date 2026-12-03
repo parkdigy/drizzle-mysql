@@ -1302,7 +1302,7 @@ function createConnection(options) {
             connection.release();
         }
     };
-    const paginate = async (builder, page, limit) => {
+    async function paginate(builder, page, limit) {
         if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1) {
             throw new RangeError('page and limit must be positive integers');
         }
@@ -1323,7 +1323,7 @@ function createConnection(options) {
                 to: offset + data.length,
             },
         };
-    };
+    }
     return {
         current,
         trans,

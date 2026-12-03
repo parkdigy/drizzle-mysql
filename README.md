@@ -441,6 +441,7 @@ const userPosts = await user
 ### 페이지네이션
 
 `db.paginate(builder, page, limit)`은 조회 데이터와 페이지 정보를 함께 반환합니다. 페이지와 페이지 크기는 양의 정수여야 합니다. 페이지네이션에 전달하는 빌더는 사용할 트랜잭션 안에서 생성해야 합니다.
+`data`의 행 타입은 빌더에서 선택한 컬럼과 별칭으로부터 추론됩니다.
 
 ```ts
 const page = await db.paginate(

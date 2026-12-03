@@ -92,22 +92,40 @@ declare function createConnection<TSchema extends Record<string, MySqlTable>>(op
         normalizeTimestamp: (now: unknown) => unknown;
     };
     trans: <T>(callback: (trx: MySqlTransactionHandle) => Promise<T>) => Promise<T>;
-    paginate: <TResult extends unknown[]>(builder: {
-        limit(limit: number): {
-            offset(offset: number): PromiseLike<TResult>;
-        };
-        as(alias: string): Subquery;
-    }, page: number, limit: number) => Promise<{
-        data: Awaited<TResult>;
-        paging: {
-            current_page: number;
-            per_page: number;
-            last_page: number;
-            total: number;
-            from: number;
-            to: number;
-        };
-    }>;
+    paginate: {
+        <TResult extends unknown[]>(builder: PromiseLike<TResult> & {
+            limit(limit: number): {
+                offset(offset: number): PromiseLike<NoInfer<TResult>>;
+            };
+            as(alias: string): Subquery;
+        }, page: number, limit: number): Promise<{
+            data: Awaited<TResult>;
+            paging: {
+                current_page: number;
+                per_page: number;
+                last_page: number;
+                total: number;
+                from: number;
+                to: number;
+            };
+        }>;
+        <TResult extends unknown[]>(builder: {
+            limit(limit: number): {
+                offset(offset: number): PromiseLike<TResult>;
+            };
+            as(alias: string): Subquery;
+        }, page: number, limit: number): Promise<{
+            data: Awaited<TResult>;
+            paging: {
+                current_page: number;
+                per_page: number;
+                last_page: number;
+                total: number;
+                from: number;
+                to: number;
+            };
+        }>;
+    };
     close: () => Promise<void>;
 };
 export declare function drizzleMySql<TSchema extends Record<string, MySqlTable>>(options: DrizzleMySqlOptions<TSchema>): DrizzleMySql<TSchema>;
