@@ -44,7 +44,7 @@ type SelectTable<TSchema, TSource> = TSource extends MySqlTable
 interface MySqlDatabaseHelpers<TSchema extends Record<string, MySqlTable>> extends MySqlNativeHelpers {
   s: TSchema;
   a: MySqlAliases<TSchema>;
-  columns: typeof TableColumns;
+  col: typeof TableColumns;
   coalesce: typeof coalesce;
   coalesceNumber: typeof coalesceNumber;
   coalesceString: typeof coalesceString;
@@ -313,7 +313,7 @@ export function drizzleMySql<TSchema extends Record<string, MySqlTable>>(
     s: options.schema,
     a: createAlias(options.schema),
     ...createConditions(options.schema),
-    columns: TableColumns,
+    col: TableColumns,
     coalesce,
     coalesceNumber,
     coalesceString,

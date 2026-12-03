@@ -20,7 +20,7 @@ test('스키마에 맞는 컬럼, 별칭, 조건과 CRUD 쿼리를 생성한다'
     .toSQL();
   expect(query.sql).toContain('`u`.`display_name`');
   expect(query.params).toEqual(['Ada']);
-  expect(Object.keys(db.columns(user, 'id', 'displayName as name'))).toEqual(['id', 'name']);
+  expect(Object.keys(db.col(user, 'id', 'displayName as name'))).toEqual(['id', 'name']);
   expect(() => q.edit({ displayName: 'x' }, undefined)).toThrow('where condition');
 });
 
@@ -291,7 +291,7 @@ test('서브쿼리 별칭의 컬럼을 columns 선택자로 고른다', () => {
 
   expect(selected.sql).toMatch(/select `latest`\.`id` from `users` inner join \(select `id` from `users` order by `users`\.`id` desc limit \?\) `latest` on `latest`\.`id` = `users`\.`id`/i);
   expect(selected.params).toEqual([1]);
-  expect(() => TableColumns(subquery, 'missing' as never)).toThrow('columns: unknown column "missing".');
+  expect(() => TableColumns(subquery, 'missing' as never)).toThrow('col: unknown column "missing".');
 });
 
 test('컬럼명과 별칭 테이블로 오름차순과 내림차순을 지정한다', () => {
@@ -456,19 +456,19 @@ test.each(['as', 'AS', 'As', 'aS'] as const)('컬럼 별칭의 %s 키워드를 �
   const q = db.query(user);
   const alias = db.a.user('u');
   const selection = `displayName ${keyword} My_Name` as const;
-  const fields = q.columns('id', selection);
+  const fields = q.col('id', selection);
   const value: SQL.Aliased<string> = fields.My_Name;
   expect(value.fieldAlias).toBe('My_Name');
   expect(Object.keys(fields)).toEqual(['id', 'My_Name']);
-  expect(Object.keys(db.columns(user, selection))).toEqual(['My_Name']);
-  expect(Object.keys(db.columns([alias, selection], [user, 'id']))).toEqual(['My_Name', 'id']);
+  expect(Object.keys(db.col(user, selection))).toEqual(['My_Name']);
+  expect(Object.keys(db.col([alias, selection], [user, 'id']))).toEqual(['My_Name', 'id']);
   const selected = q.select(alias, ['id', selection]);
   type Row = Awaited<typeof selected>[number];
   const row: Row = { id: 1, My_Name: 'Ada' };
   expect(row.My_Name).toBe('Ada');
   expect(selected.toSQL().sql).toBe('select `id`, `display_name` as `My_Name` from `users` `u`');
   expect(q.select(['id', selection]).toSQL().sql).toContain('as `My_Name`');
-  expect(q.select((query) => [query.columns(selection)]).toSQL().sql).toContain('as `My_Name`');
+  expect(q.select((query) => [query.col(selection)]).toSQL().sql).toContain('as `My_Name`');
   if (false) {
     const found = q.find(alias, [selection]);
     type FoundRow = NonNullable<Awaited<typeof found>>;
@@ -486,12 +486,12 @@ test('스키마와 SQL 컬럼명이 같을 때 전체 선택 결과의 타입과
     account_id: int('account_id').notNull(),
     display_name: varchar('display_name', { length: 100 }).notNull(),
   });
-  const fields = db.columns(accounts);
+  const fields = db.col(accounts);
   const id: typeof accounts.account_id = fields.account_id;
   const name: typeof accounts.display_name = fields.display_name;
   expect(Object.keys(fields)).toEqual(['account_id', 'display_name']);
   expect([id, name]).toEqual([accounts.account_id, accounts.display_name]);
-  const selected = db.columns(accounts, 'account_id', 'display_name as name');
+  const selected = db.col(accounts, 'account_id', 'display_name as name');
   expect(Object.keys(selected)).toEqual(['account_id', 'name']);
   const selectedId: typeof accounts.account_id = selected.account_id;
   expect(selectedId).toBe(accounts.account_id);
@@ -681,4 +681,14 @@ test('직접 비교 조건의 undefined 값을 생략한다', () => {
       .where(c.between(user.id, 1, 2))
       .toSQL().params
   ).toEqual([1, 2]);
+});
+
+
+test('col API는 연결, 쿼리 및 선택 콜백에 제공된다', () => {
+  const q = db.query(user);
+  expect('col' in db).toBe(true);
+  expect('columns' in db).toBe(false);
+  expect('col' in q).toBe(true);
+  expect('columns' in q).toBe(false);
+  expect(q.select(fields => { expect('col' in fields).toBe(true); expect('columns' in fields).toBe(false); return fields.col('id'); }).toSQL().sql).toContain('`id`');
 });

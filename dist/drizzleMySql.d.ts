@@ -29,7 +29,7 @@ type SelectTable<TSchema, TSource> = TSource extends MySqlTable ? TSource : TSou
 interface MySqlDatabaseHelpers<TSchema extends Record<string, MySqlTable>> extends MySqlNativeHelpers {
     s: TSchema;
     a: MySqlAliases<TSchema>;
-    columns: typeof TableColumns;
+    col: typeof TableColumns;
     coalesce: typeof coalesce;
     coalesceNumber: typeof coalesceNumber;
     coalesceString: typeof coalesceString;

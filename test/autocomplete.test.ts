@@ -29,16 +29,16 @@ test.each(['../src/index', '../dist/index'])(
     db./*members*/s;
     db.a./*aliases*/table199;
     // @ts-expect-error 자동완성용 미완성 컬럼명
-    db.columns(a, '/*columns*/');
+    db.col(a, '/*columns*/');
 
     const td1 = db.a.table199('td1'), td2 = db.a.table199('td2'), td3 = db.a.table199('td3');
     // @ts-expect-error 자동완성 확인용 미완성 컬럼명
-    db.columns([td1, 'id', 'name'], [td2, 'id'], [td3, '/*thirdGroup*/']);
+    db.col([td1, 'id', 'name'], [td2, 'id'], [td3, '/*thirdGroup*/']);
     // @ts-expect-error 자동완성용 미완성 컬럼명
-    db.columns([td1, 'id'], [td2, 'id'], [td3, 'id'], [a, '/*fourthGroup*/']);
+    db.col([td1, 'id'], [td2, 'id'], [td3, 'id'], [a, '/*fourthGroup*/']);
 
     // @ts-expect-error 자동완성용 미완성 컬럼명
-    db.query(a).columns('/*query*/');
+    db.query(a).col('/*query*/');
     db.eq(a, { /*condition*/ });
     db.eq('table199', { /*namedCondition*/ });
     // @ts-expect-error 연결 별칭 선택의 자동완성용 미완성 컬럼명
@@ -62,7 +62,7 @@ test.each(['../src/index', '../dist/index'])(
     const invalidDirectAliasValue: DirectAliasRow = { id: 'wrong', extra199: null };
     void [validDirectAliasRow, invalidDirectAliasRow, invalidDirectAliasValue];
     const directSelected = db.select('table199', ['id', 'name']);
-    const directAlias = db.select(a, (q) => q.columns('id', 'name'));
+    const directAlias = db.select(a, (q) => q.col('id', 'name'));
     const directRow: { id: number; name: string | null } = {} as Awaited<typeof directSelected>[number];
     const directAliasRow: { id: number; name: string | null } = {} as Awaited<typeof directAlias>[number];
     // @ts-expect-error 선택하지 않은 컬럼은 포함하지 않는다
@@ -73,7 +73,7 @@ test.each(['../src/index', '../dist/index'])(
     const d = db.a.table199('d');
     const e = db.a.table199('e');
     const joined = db.query(table199).select(a, [
-      db.columns(b, 'id'), { second: c.id }, { third: d.id }, { fourth: e.id },
+      db.col(b, 'id'), { second: c.id }, { third: d.id }, { fourth: e.id },
     ]).innerJoin(b, db.eq(a.id, b.id))
       .innerJoin(c, db.eq(b.id, c.id))
       .innerJoin(d, db.eq(c.id, d.id))
@@ -94,9 +94,13 @@ test.each(['../src/index', '../dist/index'])(
     const rightRow: Awaited<typeof right>[number] = { base: null, first: null, last: 1 };
     void [joinedRow, invalidJoinedRow, outerRow, invalidOuterRow, rightRow];
     const query = db.query(table199);
+    // @ts-expect-error 이전 메서드 이름은 제공하지 않는다
+    db.columns;
+    // @ts-expect-error 이전 메서드 이름은 제공하지 않는다
+    query.columns;
     // @ts-expect-error 자동완성용 미완성 컬럼명
-    query.select(a, [db.columns(a, 'id', '/*nestedColumns*/')]);
-    const nestedSelected = query.select(a, [db.columns(a, 'id', 'name')]);
+    query.select(a, [db.col(a, 'id', '/*nestedColumns*/')]);
+    const nestedSelected = query.select(a, [db.col(a, 'id', 'name')]);
     type NestedRow = Awaited<typeof nestedSelected>[number];
     const nestedRow: NestedRow = { id: 1, name: 'Ada' };
     // @ts-expect-error 선택되지 않은 컬럼은 포함하지 않는다
@@ -508,39 +512,39 @@ test.each(['../src/index', '../dist/index'])(
     });
     const j = query.select(['id', 'name']).limit(1).orderBy(query.desc('id')).as('j');
     // @ts-expect-error 서브쿼리 선택 콜백의 자동완성용 미완성 컬럼명
-    db.select(j, (q) => q.columns('id', '/*subquerySelect*/'));
+    db.select(j, (q) => q.col('id', '/*subquerySelect*/'));
     // @ts-expect-error 서브쿼리 첫 컬럼의 자동완성용 미완성 컬럼명
-    db.columns(j, '/*subqueryFirst*/');
+    db.col(j, '/*subqueryFirst*/');
     // @ts-expect-error 서브쿼리 다음 컬럼의 자동완성용 미완성 컬럼명
-    db.columns(j, 'id', '/*subqueryNext*/');
+    db.col(j, 'id', '/*subqueryNext*/');
     // @ts-expect-error 서브쿼리 추가 컬럼의 자동완성용 미완성 컬럼명
-    db.columns(j, 'id', 'name', '/*subqueryThird*/');
-    const subqueryFields = db.columns(j, 'id');
-    const subqueryBoth = db.columns(j, 'id', 'name');
+    db.col(j, 'id', 'name', '/*subqueryThird*/');
+    const subqueryFields = db.col(j, 'id');
+    const subqueryBoth = db.col(j, 'id', 'name');
     const subqueryId: typeof j.id = subqueryFields.id;
     const subqueryName: typeof j.name = subqueryBoth.name;
     // @ts-expect-error 선택하지 않은 서브쿼리 컬럼은 반환되지 않는다
     subqueryFields.name;
     // @ts-expect-error 선택되지 않은 서브쿼리 컬럼은 허용하지 않는다
-    db.columns(j, 'extra0');
+    db.col(j, 'extra0');
     const builder1 = query.select(['id', 'name']).where((q) => q.lt({ id: 5 }));
     const builder2 = query.select(['id', 'name']).where((q) => q.gt({ id: 10 }));
     const unionSource = builder1.union(builder2).as('b');
     // @ts-expect-error 서브쿼리 튜플의 첫 컬럼 자동완성용 미완성 컬럼명
-    db.select(unionSource, db.columns([unionSource, '/*unionGroupFirst*/']));
+    db.select(unionSource, db.col([unionSource, '/*unionGroupFirst*/']));
     // @ts-expect-error 다음 컬럼도 전체 선택 컬럼에서 자동완성한다
-    db.select(unionSource, db.columns([unionSource, 'id', '/*unionGroupNext*/']));
-    const unionId = db.columns([unionSource, 'id']);
-    const unionBoth = db.columns([unionSource, 'id', 'name']);
+    db.select(unionSource, db.col([unionSource, 'id', '/*unionGroupNext*/']));
+    const unionId = db.col([unionSource, 'id']);
+    const unionBoth = db.col([unionSource, 'id', 'name']);
     const unionIdField: typeof unionSource.id = unionId.id;
     const unionNameField: typeof unionSource.name = unionBoth.name;
     // @ts-expect-error 튜플에서 선택하지 않은 컬럼은 결과에 포함하지 않는다
     unionId.name;
     // @ts-expect-error 서브쿼리에 노출되지 않은 컬럼은 허용하지 않는다
-    db.columns([unionSource, 'extra0']);
+    db.col([unionSource, 'extra0']);
     void [unionIdField, unionNameField];
     const selected = query.select({ renamed: 'id' });
-    const merged = query.select([query.columns('id'), { label: table199.name }]);
+    const merged = query.select([query.col('id'), { label: table199.name }]);
     const aliased = query.select(a, ['id', 'name as displayName']);
     const found = query.find({ renamed: 'id' });
     // @ts-expect-error 자동완성용 미완성 조건 키
@@ -556,13 +560,13 @@ test.each(['../src/index', '../dist/index'])(
     // @ts-expect-error 존재하지 않는 컬럼은 허용하지 않는다
     query.select(['missing']);
     void [merged, aliased, found, foundByKey, row, invalidRow, subqueryId, subqueryName];
-    const fields = db.columns(a, 'id', 'name as displayName');
+    const fields = db.col(a, 'id', 'name as displayName');
     db.current().select(fields).from(a).then((rows: {id: number; displayName: string | null}[]) => {
       const row: {id: number; displayName: string | null} = rows[0]!;
       void row;
     });
     // @ts-expect-error 존재하지 않는 컬럼은 허용하지 않는다
-    db.columns(a, 'missing');
+    db.col(a, 'missing');
   `;
     const positions: Record<string, number> = {};
     let removed = 0;
@@ -603,7 +607,7 @@ test.each(['../src/index', '../dist/index'])(
         directNamedNext: ['id', 'name', 'extra0', 'extra199'],
         directFirst: ['id', 'name', 'extra0', 'extra199'],
         directNext: ['id', 'name', 'extra0', 'extra199'],
-        members: ['columns', 'query', 'current', 'eq'],
+        members: ['col', 'query', 'current', 'eq'],
         aliases: ['table0', 'table199'],
         addCompletion: ['name'],
         columns: ['id', 'name'],

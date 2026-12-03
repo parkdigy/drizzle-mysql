@@ -412,7 +412,7 @@ export function TableColumns(
     const result: Record<string, MySqlColumn | SQL.Aliased> = {};
     for (const group of [first, ...rest]) {
       if (!isColumnGroup(group)) {
-        throw new Error('columns: expected a table or subquery with column names in a tuple.');
+        throw new Error('col: expected a table or subquery with column names in a tuple.');
       }
       const [source, ...names] = group;
       Object.assign(result, selectSourceColumns(source, names));
@@ -424,7 +424,7 @@ export function TableColumns(
   const columns = (Array.isArray(first) ? first : [first, ...rest]) as MySqlColumn[];
   return Object.fromEntries(
     columns.map((column) => {
-      if (typeof column === 'string' || Array.isArray(column)) throw new Error('columns: expected a column object.');
+      if (typeof column === 'string' || Array.isArray(column)) throw new Error('col: expected a column object.');
       return [column.name, column];
     })
   );
@@ -450,11 +450,11 @@ function selectSourceColumns(
 
   const selected: Record<string, MySqlColumn | SQL.Aliased> = {};
   for (const selection of names) {
-    if (typeof selection !== 'string') throw new Error('columns: expected a column name.');
+    if (typeof selection !== 'string') throw new Error('col: expected a column name.');
     const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
     const name = (match?.[1] ?? selection).trim();
     const field = fields[name];
-    if (!Object.hasOwn(fields, name) || field === undefined) throw new Error(`columns: unknown column "${name}".`);
+    if (!Object.hasOwn(fields, name) || field === undefined) throw new Error(`col: unknown column "${name}".`);
     const alias = match?.[2]?.trim();
     if (alias) selected[alias] = sql`${field}`.as(alias);
     else selected[subquery ? name : (field as MySqlColumn).name] = field;

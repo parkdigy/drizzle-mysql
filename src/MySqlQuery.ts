@@ -285,10 +285,10 @@ export class MySqlQuery<
   /********************************************************************************************************************
    * columns
    * ******************************************************************************************************************/
-  columns(): MySqlSelectedTableColumns<TTable>;
-  columns<N extends MySqlColumnSelectionName<TTable>>(...names: N[]): MySqlSelectedNamedColumnUnion<TTable, N>;
+  col(): MySqlSelectedTableColumns<TTable>;
+  col<N extends MySqlColumnSelectionName<TTable>>(...names: N[]): MySqlSelectedNamedColumnUnion<TTable, N>;
 
-  columns(...names: string[]): unknown {
+  col(...names: string[]): unknown {
     const table: MySqlTable = this.t;
     return TableColumns(table, ...(names as MySqlColumnSelectionName<MySqlTable>[]));
   }
@@ -404,7 +404,7 @@ export class MySqlQuery<
     if (typeof fields !== 'function') return normalizeFields(fields, table);
     const query = {
       t: table,
-      columns: (...names: string[]) => sourceColumns(table, names),
+      col: (...names: string[]) => sourceColumns(table, names),
       min: (columnOrName: string | MySqlColumn) => drizzleMin(this.resolveAggregateColumn(columnOrName, table)),
       max: (columnOrName: string | MySqlColumn) => drizzleMax(this.resolveAggregateColumn(columnOrName, table)),
     };
@@ -1904,8 +1904,8 @@ type FieldInput = FieldSet | false | undefined;
 type SelectFieldInput<TTable extends MySqlTable> = FieldInput | MixedSelection<TTable>;
 type FieldsQuery<TTable extends MySqlTable> = {
   readonly t: TTable;
-  columns(): MySqlSelectedTableColumns<TTable>;
-  columns<N extends MySqlColumnSelectionName<TTable>>(...names: N[]): MySqlSelectedNamedColumnUnion<TTable, N>;
+  col(): MySqlSelectedTableColumns<TTable>;
+  col<N extends MySqlColumnSelectionName<TTable>>(...names: N[]): MySqlSelectedNamedColumnUnion<TTable, N>;
   min: MySqlQuery<TTable>['min'];
   max: MySqlQuery<TTable>['max'];
 };
@@ -1936,8 +1936,8 @@ type SourceColumnName<T extends MySqlTable | Subquery> = T extends MySqlTable
   : keyof SourceSelection<T> & string;
 type SubqueryFieldsQuery<T extends Subquery> = {
   readonly t: T;
-  columns(): T['_']['selectedFields'];
-  columns<N extends keyof T['_']['selectedFields'] & string>(...names: N[]): Pick<T['_']['selectedFields'], N>;
+  col(): T['_']['selectedFields'];
+  col<N extends keyof T['_']['selectedFields'] & string>(...names: N[]): Pick<T['_']['selectedFields'], N>;
   min<N extends keyof T['_']['selectedFields'] & string>(
     name: N
   ): SQL<SubqueryFieldData<T['_']['selectedFields'][N]> | null>;

@@ -109,9 +109,9 @@ test('연결 select는 테이블명과 alias에서 기존 선택 및 빌더 동�
     db.query(users).select(u, { label: 'name' }).where((q) => q.eq({ id: 1 })).orderBy((q) => q.desc('id')).toSQL()
   );
 
-  const callback = db.select(u, (q) => [q.columns('id'), { label: q.t.name }] as const);
+  const callback = db.select(u, (q) => [q.col('id'), { label: q.t.name }] as const);
   expect(callback.toSQL()).toEqual(
-    db.query(users).select(u, (q) => [q.columns('id'), { label: q.t.name }] as const).toSQL()
+    db.query(users).select(u, (q) => [q.col('id'), { label: q.t.name }] as const).toSQL()
   );
   expect(db.select('users', []).toSQL()).toEqual(db.query(users).select([]).toSQL());
 
@@ -132,8 +132,8 @@ test('연결 select는 테이블명과 alias에서 기존 선택 및 빌더 동�
 });
 
 test('혼합 선택에서 컬럼 객체의 데이터 타입과 null 허용을 유지한다', () => {
-  const direct = db.select(u, db.columns(u));
-  const named = db.select('users', db.columns(users, 'id'));
+  const direct = db.select(u, db.col(u));
+  const named = db.select('users', db.col(users, 'id'));
   const mixed = db.select(u, { id: u.id, label: 'name', total: db.sqlNumber(1) });
 
   if (false) {
@@ -228,7 +228,7 @@ test('등록되지 않은 테이블명과 컬럼은 명확한 오류를 반환�
 
 test('서브쿼리를 select의 기준으로 사용하고 선택한 컬럼만 노출한다', () => {
   const aa = db.select('users', ['id', 'name']).where((q) => q.eq({ id: 1 })).as('aa');
-  const result = db.select(aa, (q) => q.columns('id', 'name'));
+  const result = db.select(aa, (q) => q.col('id', 'name'));
   const idOnly = db.select(aa, ['id']);
   const mapped = db.select(aa, { label: 'name' });
   const all = db.select(aa);
@@ -237,7 +237,7 @@ test('서브쿼리를 select의 기준으로 사용하고 선택한 컬럼만 �
   expect(result.toSQL().sql).toContain('from (select');
   expect(result.toSQL().params).toEqual([1]);
   expect(result.where((q) => q.eq({ id: 2 })).orderBy((q) => q.desc('id')).toSQL().params).toEqual([1, 2]);
-  expect(db.select(aa, db.columns(aa, 'id')).toSQL().params).toEqual([1]);
+  expect(db.select(aa, db.col(aa, 'id')).toSQL().params).toEqual([1]);
   expect(queryBased.toSQL()).toEqual(idOnly.toSQL());
   expect(db.select(aa).where((q) => q.isNull('name')).toSQL().sql).toContain('`aa`.`name` is null');
 
@@ -250,7 +250,7 @@ test('서브쿼리를 select의 기준으로 사용하고 선택한 컬럼만 �
     db.select(aa).where((q) => q.eq({ id: 'wrong' }));
     const limited = db.select('users', ['id']).as('limited');
     // @ts-expect-error 내부에서 선택하지 않은 컬럼은 참조할 수 없다
-    db.select(limited, (q) => q.columns('id', 'name'));
+    db.select(limited, (q) => q.col('id', 'name'));
     // @ts-expect-error 선택하지 않은 컬럼은 노출하지 않는다
     ({} as Awaited<typeof idOnly>[number]).name;
     // @ts-expect-error 숫자 타입을 유지한다
@@ -264,21 +264,21 @@ test('UNION 서브쿼리의 컬럼을 그룹 튜플에서 선택한다', () => {
   const builder1 = query.select(['id', 'name']).where((q) => q.lt({ id: 5 }));
   const builder2 = query.select(['id', 'name']).where((q) => q.gt({ id: 10 }));
   const b = builder1.union(builder2).as('b');
-  const result = db.select(b, db.columns([b, 'id']));
-  expect(result.toSQL()).toEqual(db.select(b, db.columns(b, 'id')).toSQL());
+  const result = db.select(b, db.col([b, 'id']));
+  expect(result.toSQL()).toEqual(db.select(b, db.col(b, 'id')).toSQL());
   expect(result.toSQL().sql).toMatch(/^select `id` from \(.* union .*\) `b`$/);
   expect(result.toSQL().params).toEqual([5, 10]);
-  expect(db.columns([b])).toEqual(db.columns(b));
-  expect(db.columns([b, 'id'], [u, 'name'])).toEqual({ ...db.columns(b, 'id'), ...db.columns(u, 'name') });
+  expect(db.col([b])).toEqual(db.col(b));
+  expect(db.col([b, 'id'], [u, 'name'])).toEqual({ ...db.col(b, 'id'), ...db.col(u, 'name') });
   if (false) {
     const row: { id: number } = {} as Awaited<typeof result>[number];
-    const mixed: { id: typeof b.id; name: typeof u.name } = db.columns([b, 'id'], [u, 'name']);
+    const mixed: { id: typeof b.id; name: typeof u.name } = db.col([b, 'id'], [u, 'name']);
     // @ts-expect-error 선택하지 않은 컬럼은 결과에 포함되지 않는다
     ({} as Awaited<typeof result>[number]).name;
     // @ts-expect-error 서브쿼리에 없는 컬럼명은 허용하지 않는다
-    db.columns([b, 'missing']);
+    db.col([b, 'missing']);
     // @ts-expect-error 다른 그룹의 컬럼명을 서브쿼리에서 사용할 수 없다
-    db.columns([u, 'name'], [query.select(['id']).as('id_only'), 'name']);
+    db.col([u, 'name'], [query.select(['id']).as('id_only'), 'name']);
     void [row, mixed];
   }
 });
@@ -289,9 +289,9 @@ test('SQL 표현식 필드의 자동 별칭과 데이터 타입을 서브쿼리 
     .select((q) => ({ id: q.t.id, test: db.sql<number>`0`, label: db.sql<string>`'label'` }))
     .where((q) => q.eq({ id: 1 }))
     .as('aa');
-  const selected = db.select(aa, db.columns(aa, 'id', 'test'));
+  const selected = db.select(aa, db.col(aa, 'id', 'test'));
   const result = selected.where((q) => q.eq({ test: 0 }));
-  const arrayAlias = db.query(users).select((q) => [q.columns('id'), { test: db.sql<number>`0` }] as const).as('array_alias');
+  const arrayAlias = db.query(users).select((q) => [q.col('id'), { test: db.sql<number>`0` }] as const).as('array_alias');
   const explicitAlias = db.select('users', { test: db.sql<number>`0`.as('test') }).as('explicit_alias');
   const directAlias = db.select('users', { test: db.sql<number>`0` }).as('direct_alias');
 
@@ -314,15 +314,15 @@ test('SQL 표현식 필드의 자동 별칭과 데이터 타입을 서브쿼리 
 
 test('서브쿼리의 컬럼과 스칼라 조회를 선택 배열에서 함께 사용할 수 있다', () => {
   const query = db.query(users);
-  const b = query.select((q) => q.columns('id', 'name')).as('b');
-  const scalar = query.select(query.columns('id')).limit(1);
-  const mixed = db.select(b, [db.columns(b, 'id'), { aa: scalar }]);
+  const b = query.select((q) => q.col('id', 'name')).as('b');
+  const scalar = query.select(query.col('id')).limit(1);
+  const mixed = db.select(b, [db.col(b, 'id'), { aa: scalar }]);
   const expected = {
     sql: 'select `id`, (select `id` from `users` limit ?) as `aa` from (select `id`, `name` from `users`) `b`',
     params: [1],
   };
   expect(mixed.toSQL()).toEqual(expected);
-  expect(query.select(b, (q) => [q.columns('id'), { aa: scalar }]).toSQL()).toEqual(expected);
+  expect(query.select(b, (q) => [q.col('id'), { aa: scalar }]).toSQL()).toEqual(expected);
   expect(db.selectDistinct(b, ['id', { aa: scalar }]).toSQL()).toEqual({
     ...expected,
     sql: expected.sql.replace('select ', 'select distinct '),
@@ -381,10 +381,10 @@ test.each([false, true])('다중 JOIN에서 래퍼를 중복 적용하지 않는
 
 
 test('컬럼명과 결과명이 같으면 불필요한 별칭을 붙이지 않는다', () => {
-  expect(db.query(users).select(u, db.columns(u, 'id', 'name')).toSQL().sql).toBe('select `id`, `name` from `users` `u`');
+  expect(db.query(users).select(u, db.col(u, 'id', 'name')).toSQL().sql).toBe('select `id`, `name` from `users` `u`');
   expect(db.select(u, { id: 'id', label: 'name' }).toSQL().sql).toBe('select `id`, `name` as `label` from `users` `u`');
   expect(db.select(u, { renamed: u.id }).toSQL().sql).toBe('select `id` as `renamed` from `users` `u`');
-  const joined = db.query(users).select(u, db.columns(u, 'id')).leftJoin(users, db.eq(u.id, users.id)).toSQL();
+  const joined = db.query(users).select(u, db.col(u, 'id')).leftJoin(users, db.eq(u.id, users.id)).toSQL();
   expect(joined.sql).toMatch(/select `u`\.`id` from/i);
 });
 
@@ -393,8 +393,8 @@ test('연결 selectDistinct는 테이블, 별칭과 서브쿼리에서 중복 �
   const byName = db.selectDistinct('users', ['id', 'name']);
   expect(byName.toSQL().sql).toMatch(/^select distinct /i);
   expect(byName.toSQL()).toEqual(db.query(users).selectDistinct(['id', 'name']).toSQL());
-  const byAlias = db.selectDistinct(u, (q) => q.columns('name'));
-  expect(byAlias.toSQL()).toEqual(db.query(u).selectDistinct((q) => q.columns('name')).toSQL());
+  const byAlias = db.selectDistinct(u, (q) => q.col('name'));
+  expect(byAlias.toSQL()).toEqual(db.query(u).selectDistinct((q) => q.col('name')).toSQL());
   const subquery = db.select(users, ['id', 'name']).as('sq');
   expect(db.selectDistinct(subquery, ['name']).toSQL().sql).toMatch(/^select distinct .* from \(select /i);
   expect(() => db.selectDistinct('missing' as 'users')).toThrow('selectDistinct: unknown table "missing".');

@@ -259,7 +259,7 @@ function max(expression) {
         const result = {};
         for (const group of [first, ...rest]) {
             if (!isColumnGroup(group)) {
-                throw new Error('columns: expected a table or subquery with column names in a tuple.');
+                throw new Error('col: expected a table or subquery with column names in a tuple.');
             }
             const [source, ...names] = group;
             Object.assign(result, selectSourceColumns(source, names));
@@ -271,7 +271,7 @@ function max(expression) {
     const columns = (Array.isArray(first) ? first : [first, ...rest]);
     return Object.fromEntries(columns.map((column) => {
         if (typeof column === 'string' || Array.isArray(column))
-            throw new Error('columns: expected a column object.');
+            throw new Error('col: expected a column object.');
         return [column.name, column];
     }));
 }
@@ -289,12 +289,12 @@ function selectSourceColumns(source, names) {
     const selected = {};
     for (const selection of names) {
         if (typeof selection !== 'string')
-            throw new Error('columns: expected a column name.');
+            throw new Error('col: expected a column name.');
         const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
         const name = (match?.[1] ?? selection).trim();
         const field = fields[name];
         if (!Object.hasOwn(fields, name) || field === undefined)
-            throw new Error(`columns: unknown column "${name}".`);
+            throw new Error(`col: unknown column "${name}".`);
         const alias = match?.[2]?.trim();
         if (alias)
             selected[alias] = native.sql `${field}`.as(alias);
@@ -436,7 +436,7 @@ class MySqlQuery {
     getTx() {
         return this.current();
     }
-    columns(...names) {
+    col(...names) {
         const table = this.t;
         return TableColumns(table, ...names);
     }
@@ -491,7 +491,7 @@ class MySqlQuery {
             return normalizeFields(fields, table);
         const query = {
             t: table,
-            columns: (...names) => sourceColumns(table, names),
+            col: (...names) => sourceColumns(table, names),
             min: (columnOrName) => native.min(this.resolveAggregateColumn(columnOrName, table)),
             max: (columnOrName) => native.max(this.resolveAggregateColumn(columnOrName, table)),
         };
@@ -1380,7 +1380,7 @@ function drizzleMySql(options) {
         s: options.schema,
         a: createAlias(options.schema),
         ...createConditions(options.schema),
-        columns: TableColumns,
+        col: TableColumns,
         coalesce,
         coalesceNumber,
         coalesceString,
