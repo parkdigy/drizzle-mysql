@@ -39,6 +39,23 @@ test('매핑 SQL 태그는 기존 db.sql 호출과 동일한 SQL 및 바인딩�
   ).toEqual([1, true, 'x']);
 });
 
+test('매핑 SQL 함수는 스칼라 서브쿼리 빌더를 받아 각 결과 타입을 유지한다', () => {
+  const query = db.query(table);
+  const scalar = query.select(['id']).limit(1);
+  const selected = query.select({ n: db.sqlNumber(scalar), b: db.sqlBoolean(scalar), s: db.sqlString(scalar) });
+  expect(selected.toSQL()).toEqual({
+    sql: 'select (select `id` from `items` limit ?) as `n`, (select `id` from `items` limit ?) as `b`, (select `id` from `items` limit ?) as `s` from `items`',
+    params: [1, 1, 1],
+  });
+  if (false) {
+    type Row = Awaited<typeof selected>[number];
+    const row: { n: number; b: boolean; s: string } = {} as Row;
+    // @ts-expect-error boolean 매핑 결과는 숫자가 아니다
+    const invalid: number = ({} as Row).b;
+    void [row, invalid];
+  }
+});
+
 test.each([true, false, 1, 0, '1', null])('매핑 SQL 태그는 기존 결과 변환 규칙을 유지한다 (%s)', async (value) => {
   const database = drizzle({
     client: {

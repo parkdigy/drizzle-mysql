@@ -459,6 +459,12 @@ export class TestData extends MySqlQuery<'testData'> {
    * ******************************************************************************************************************/
   async otherTest() {
     ll('::::: TestData::otherTest() :::::');
+
+    const b = this.select(['id']).limit(1);
+
+    ll(this.select({ val: db.sqlNumber(b) }).toSQL());
+    ll(this.select({ val: db.sqlBoolean(b) }).toSQL());
+    ll(this.select({ val: db.sqlString(b) }).toSQL());
   }
 }
 

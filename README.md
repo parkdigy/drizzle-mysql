@@ -554,7 +554,7 @@ await usersQuery.editByPrimaryKey({ updated_at: '2026-01-02 00:00:00' }, id);
 
 ### 집계·SQL 표현식
 
-`db` 인스턴스는 `asc`, `desc`, `count`, `countDistinct`, `avg`, `avgDistinct`, `sum`, `sumDistinct`, `max`, `min`, `not`, `exists`, `notExists`, `arrayContains`, `arrayContained`, `arrayOverlaps` 등 Drizzle 함수를 제공합니다. `db.sqlNumber`, `db.sqlString`, `db.sqlBoolean`은 태그드 템플릿으로 SQL을 작성하고 결과를 각각 `number`, `string`, `boolean`으로 매핑합니다. 보간 값은 `db.sql`과 동일하게 처리합니다. 기존 SQL 표현식·기본 값을 받는 함수 호출도 사용할 수 있습니다.
+`db` 인스턴스는 `asc`, `desc`, `count`, `countDistinct`, `avg`, `avgDistinct`, `sum`, `sumDistinct`, `max`, `min`, `not`, `exists`, `notExists`, `arrayContains`, `arrayContained`, `arrayOverlaps` 등 Drizzle 함수를 제공합니다. `db.sqlNumber`, `db.sqlString`, `db.sqlBoolean`은 태그드 템플릿으로 SQL을 작성하고 결과를 각각 `number`, `string`, `boolean`으로 매핑합니다. 보간 값은 `db.sql`과 동일하게 처리합니다. SQL 표현식, 스칼라 서브쿼리 빌더, 기본 값을 함수 인자로 직접 전달할 수도 있습니다.
 
 ```ts
 const [summary] = await db.current()
@@ -564,6 +564,8 @@ const [summary] = await db.current()
 const numericExpression = db.sqlNumber`${users.id} + 1`;
 const booleanExpression = db.sqlBoolean`${users.id}`;
 const stringExpression = db.sqlString`${users.id}`;
+const scalarQuery = db.select('users', ['id']).limit(1);
+const scalarNumber = db.sqlNumber(scalarQuery);
 ```
 
 `db.sum<number>(users.id, Number)` 또는 `sum<0 | 1 | 2>(users.id, Number)`처럼 `sum`의 결과 타입을 명시할 수도 있습니다. `sumDistinct`도 `db.sumDistinct<number>(users.id, Number)` 또는 `sumDistinct<0 | 1 | 2>(users.id, Number)`처럼 동일하게 지정할 수 있습니다. 변환기 인자는 여전히 필수이며, 명시한 타입은 런타임 검증이나 변환을 추가하지 않습니다. 집계 결과가 SQL `NULL`일 수 있으면 `sum<number | null>(...)`처럼 타입에 직접 포함하세요. 타입 인자를 생략하면 기존 변환기 기반 추론을 유지합니다.

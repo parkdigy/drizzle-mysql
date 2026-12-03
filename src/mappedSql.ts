@@ -1,12 +1,12 @@
-import { is, SQL, sql } from 'drizzle-orm';
+import { is, SQL, sql, type SQLWrapper } from 'drizzle-orm';
 
 type MappedSql<TValue> = {
   (strings: TemplateStringsArray, ...values: unknown[]): SQL<TValue>;
-  (value: SQL | TValue): SQL<TValue>;
+  (value: SQLWrapper | TValue): SQL<TValue>;
 };
 
 function createMappedSql<TValue>(decoder: (value: unknown) => TValue): MappedSql<TValue> {
-  return (first: TemplateStringsArray | SQL | TValue, ...values: unknown[]): SQL<TValue> => {
+  return (first: TemplateStringsArray | SQLWrapper | TValue, ...values: unknown[]): SQL<TValue> => {
     const expression = Array.isArray(first)
       ? sql(first as unknown as TemplateStringsArray, ...values)
       : is(first, SQL)
