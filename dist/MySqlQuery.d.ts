@@ -124,6 +124,10 @@ export declare class MySqlQuery<TTable extends MySqlTable, AD extends MySqlAddDa
     select<TAlias extends string, TSelection extends SelectedFields<MySqlColumn, MySqlAliasTable<TTable, TAlias>>>(alias: MySqlAliasTable<TTable, TAlias>, fields: Fields<FieldsQuery<MySqlAliasTable<TTable, TAlias>>, TSelection>): SelectFrom<MySqlAliasTable<TTable, TAlias>, TSelection>;
     select<TSource extends Subquery, const TArgs extends readonly [fields?: SubquerySelectInput<TSource>]>(source: TSource, ...args: TArgs): SelectFrom<TSource, ResolveSubquerySelectInput<TSource, TArgs[0]>>;
     /********************************************************************************************************************
+     * selectCount
+     * ******************************************************************************************************************/
+    selectCount<const TArgs extends [name?: string]>(...args: TArgs): SelectCountFrom<TTable, TArgs[0]>;
+    /********************************************************************************************************************
      * selectDistinct
      * ******************************************************************************************************************/
     selectDistinct(): SelectFrom<TTable, undefined>;
@@ -408,6 +412,9 @@ type SelectJoinMethods<TTable extends MySqlTable | Subquery, TSelection extends 
     rightJoin<TJoinedTable extends Joinable>(table: TJoinedTable, on: JoinCondition<TTable, TSelection, TJoinedTable>): JoinedSelect<TTable, TSelection, TJoinedTable, 'right', TQuery>;
     crossJoin<TJoinedTable extends Joinable>(table: TJoinedTable): JoinedSelect<TTable, TSelection, TJoinedTable, 'cross', TQuery>;
 };
+export type SelectCountFrom<TTable extends MySqlTable, TName extends string | undefined> = SelectFrom<TTable, TName extends string ? Record<TName, SQL<number>> : {
+    cnt: SQL<number>;
+}>;
 export type SelectFrom<TTable extends MySqlTable | Subquery, TSelection extends FieldSet | undefined> = Omit<SelectQueryBase<TTable, TSelection>, 'where' | 'having' | 'groupBy' | 'orderBy' | 'limit' | 'offset' | '$dynamic' | 'union' | 'unionAll' | 'intersect' | 'except' | keyof SelectJoinMethods<TTable, TSelection>> & SelectJoinMethods<TTable, TSelection> & {
     $dynamic(): DynamicSelect<SelectQueryBase<TTable, TSelection>, TTable>;
     union: SelectSetOperatorMethod<SelectQueryBase<TTable, TSelection>, TTable>;

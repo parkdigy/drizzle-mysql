@@ -10,7 +10,7 @@ import { type MySqlAliases } from './alias.cjs';
 import { type MySqlSchemaConditions } from './conditions.cjs';
 import { TableColumns } from './columns.cjs';
 import type { MySqlColumnName } from './@types/index.cjs';
-import { MySqlQuery, type SelectFrom, type SelectInput, type ResolveSelectInput, type SubquerySelectInput, type ResolveSubquerySelectInput } from './MySqlQuery.cjs';
+import { MySqlQuery, type SelectCountFrom, type SelectFrom, type SelectInput, type ResolveSelectInput, type SubquerySelectInput, type ResolveSubquerySelectInput } from './MySqlQuery.cjs';
 export type DrizzleMySqlOptions<TSchema extends Record<string, MySqlTable>> = {
     schema: TSchema;
     getTimestamp?: () => unknown;
@@ -57,6 +57,7 @@ interface MySqlDatabaseHelpers<TSchema extends Record<string, MySqlTable>> exten
     close: MySqlConnection<TSchema>['close'];
     select<TSource extends (keyof TSchema & string) | MySqlTable, const TArgs extends readonly [fields?: SelectInput<SelectTable<TSchema, TSource>>]>(table: TSource, ...args: TArgs): SelectFrom<SelectTable<TSchema, TSource>, ResolveSelectInput<SelectTable<TSchema, TSource>, TArgs[0]>>;
     select<TSource extends Subquery, const TArgs extends readonly [fields?: SubquerySelectInput<TSource>]>(source: TSource, ...args: TArgs): SelectFrom<TSource, ResolveSubquerySelectInput<TSource, TArgs[0]>>;
+    selectCount<TSource extends (keyof TSchema & string) | MySqlTable, const TArgs extends [name?: string]>(table: TSource, ...args: TArgs): SelectCountFrom<SelectTable<TSchema, TSource>, TArgs[0]>;
     selectDistinct<TSource extends (keyof TSchema & string) | MySqlTable, const TArgs extends readonly [fields?: SelectInput<SelectTable<TSchema, TSource>>]>(table: TSource, ...args: TArgs): SelectFrom<SelectTable<TSchema, TSource>, ResolveSelectInput<SelectTable<TSchema, TSource>, TArgs[0]>>;
     selectDistinct<TSource extends Subquery, const TArgs extends readonly [fields?: SubquerySelectInput<TSource>]>(source: TSource, ...args: TArgs): SelectFrom<TSource, ResolveSubquerySelectInput<TSource, TArgs[0]>>;
     query<TTable extends MySqlTable>(table: TTable): MySqlQuery<TTable>;

@@ -498,6 +498,14 @@ export class MySqlQuery<
   }
 
   /********************************************************************************************************************
+   * selectCount
+   * ******************************************************************************************************************/
+  selectCount<const TArgs extends [name?: string]>(...args: TArgs): SelectCountFrom<TTable, TArgs[0]> {
+    const [name = 'cnt'] = args;
+    return this.select(() => ({ [name]: count() })) as SelectCountFrom<TTable, TArgs[0]>;
+  }
+
+  /********************************************************************************************************************
    * selectDistinct
    * ******************************************************************************************************************/
 
@@ -1099,7 +1107,7 @@ export class MySqlQuery<
       throw new Error('count: the where callback must return SQL or undefined.');
     }
 
-    const [row] = await this.select({ cnt: count() }).where(condition);
+    const [row] = await this.selectCount().where(condition);
 
     return row?.cnt ?? 0;
   }
@@ -1726,6 +1734,11 @@ type SelectJoinMethods<
     table: TJoinedTable
   ): JoinedSelect<TTable, TSelection, TJoinedTable, 'cross', TQuery>;
 };
+
+export type SelectCountFrom<TTable extends MySqlTable, TName extends string | undefined> = SelectFrom<
+  TTable,
+  TName extends string ? Record<TName, SQL<number>> : { cnt: SQL<number> }
+>;
 
 export type SelectFrom<TTable extends MySqlTable | Subquery, TSelection extends FieldSet | undefined> = Omit<
   SelectQueryBase<TTable, TSelection>,

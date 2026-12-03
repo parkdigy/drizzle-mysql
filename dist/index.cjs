@@ -500,6 +500,13 @@ class MySqlQuery {
     select(fieldsOrAlias, fields) {
         return this.buildSelectQuery(fieldsOrAlias, fields);
     }
+    /********************************************************************************************************************
+     * selectCount
+     * ******************************************************************************************************************/
+    selectCount(...args) {
+        const [name = 'cnt'] = args;
+        return this.select(() => ({ [name]: native.count() }));
+    }
     selectDistinct(fieldsOrAlias, fields) {
         return this.buildSelectQuery(fieldsOrAlias, fields, true);
     }
@@ -816,7 +823,7 @@ class MySqlQuery {
         if (condition !== undefined && !native.is(condition, native.SQL)) {
             throw new Error('count: the where callback must return SQL or undefined.');
         }
-        const [row] = await this.select({ cnt: native.count() }).where(condition);
+        const [row] = await this.selectCount().where(condition);
         return row?.cnt ?? 0;
     }
     prepareValues(input, operation) {
@@ -1326,10 +1333,14 @@ function createConnection(options) {
 }
 function drizzleMySql(options) {
     const connection = createConnection(options);
-    function selectSource(tableOrName, fields, distinct) {
+    function resolveSelectSource(tableOrName, operation) {
         const table = typeof tableOrName === 'string' ? options.schema[tableOrName] : tableOrName;
         if (!table)
-            throw new Error(`${distinct ? 'selectDistinct' : 'select'}: unknown table "${tableOrName}".`);
+            throw new Error(`${operation}: unknown table "${tableOrName}".`);
+        return table;
+    }
+    function selectSource(tableOrName, fields, distinct) {
+        const table = resolveSelectSource(tableOrName, distinct ? 'selectDistinct' : 'select');
         const query = new MySqlQuery(table, connection.current);
         if (native.is(table, native.Subquery)) {
             return distinct ? query.selectDistinct(table, fields) : query.select(table, fields);
@@ -1342,7 +1353,12 @@ function drizzleMySql(options) {
     function selectDistinct(table, fields) {
         return selectSource(table, fields, true);
     }
+    function selectCount(tableOrName, name) {
+        const table = resolveSelectSource(tableOrName, 'selectCount');
+        return new MySqlQuery(table, connection.current).selectCount(name);
+    }
     return {
+        selectCount: selectCount,
         select: select,
         selectDistinct: selectDistinct,
         asc,

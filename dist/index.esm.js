@@ -1,4 +1,4 @@
-import*as native from'drizzle-orm';import {sql,is,SQL,Subquery,isTable,getTableColumns,min as min$1,max as max$1,asc as asc$1,desc as desc$1,eq,and,count,or,defineRelations}from'drizzle-orm';export{asc,count,countDistinct,desc,exists,not,notExists}from'drizzle-orm';import mysql from'mysql2/promise';import {drizzle}from'drizzle-orm/mysql2';import {mysql2Codecs}from'drizzle-orm/mysql2/codecs';import {MySqlTable,mysqlTable as mysqlTable$1,alias as alias$1,getTableConfig,MySqlSelectBase,MySqlColumn}from'drizzle-orm/mysql-core';export{bigint,binary,blob,boolean,char,check,customType,date,datetime,decimal,double,float,foreignKey,index,int,json,longblob,longtext,mediumblob,mediumint,mediumtext,mysqlDatabase,mysqlEnum,mysqlSchema,mysqlTableCreator,mysqlView,primaryKey,real,serial,smallint,text,time,timestamp,tinyblob,tinyint,tinytext,unique,uniqueIndex,varbinary,varchar,year}from'drizzle-orm/mysql-core';import {AsyncLocalStorage}from'node:async_hooks';import {alias}from'drizzle-orm/mysql-core/alias';import {MySqlColumnBuilder}from'drizzle-orm/mysql-core/columns/common';function createMappedSql(decoder) {
+import*as native from'drizzle-orm';import {sql,is,SQL,Subquery,isTable,getTableColumns,min as min$1,max as max$1,asc as asc$1,desc as desc$1,count,eq,and,or,defineRelations}from'drizzle-orm';export{asc,count,countDistinct,desc,exists,not,notExists}from'drizzle-orm';import mysql from'mysql2/promise';import {drizzle}from'drizzle-orm/mysql2';import {mysql2Codecs}from'drizzle-orm/mysql2/codecs';import {MySqlTable,mysqlTable as mysqlTable$1,alias as alias$1,getTableConfig,MySqlSelectBase,MySqlColumn}from'drizzle-orm/mysql-core';export{bigint,binary,blob,boolean,char,check,customType,date,datetime,decimal,double,float,foreignKey,index,int,json,longblob,longtext,mediumblob,mediumint,mediumtext,mysqlDatabase,mysqlEnum,mysqlSchema,mysqlTableCreator,mysqlView,primaryKey,real,serial,smallint,text,time,timestamp,tinyblob,tinyint,tinytext,unique,uniqueIndex,varbinary,varchar,year}from'drizzle-orm/mysql-core';import {AsyncLocalStorage}from'node:async_hooks';import {alias}from'drizzle-orm/mysql-core/alias';import {MySqlColumnBuilder}from'drizzle-orm/mysql-core/columns/common';function createMappedSql(decoder) {
     return (first, ...values) => {
         const expression = Array.isArray(first)
             ? sql(first, ...values)
@@ -500,6 +500,13 @@ class MySqlQuery {
     select(fieldsOrAlias, fields) {
         return this.buildSelectQuery(fieldsOrAlias, fields);
     }
+    /********************************************************************************************************************
+     * selectCount
+     * ******************************************************************************************************************/
+    selectCount(...args) {
+        const [name = 'cnt'] = args;
+        return this.select(() => ({ [name]: count() }));
+    }
     selectDistinct(fieldsOrAlias, fields) {
         return this.buildSelectQuery(fieldsOrAlias, fields, true);
     }
@@ -816,7 +823,7 @@ class MySqlQuery {
         if (condition !== undefined && !is(condition, SQL)) {
             throw new Error('count: the where callback must return SQL or undefined.');
         }
-        const [row] = await this.select({ cnt: count() }).where(condition);
+        const [row] = await this.selectCount().where(condition);
         return row?.cnt ?? 0;
     }
     prepareValues(input, operation) {
@@ -1326,10 +1333,14 @@ function createConnection(options) {
 }
 function drizzleMySql(options) {
     const connection = createConnection(options);
-    function selectSource(tableOrName, fields, distinct) {
+    function resolveSelectSource(tableOrName, operation) {
         const table = typeof tableOrName === 'string' ? options.schema[tableOrName] : tableOrName;
         if (!table)
-            throw new Error(`${distinct ? 'selectDistinct' : 'select'}: unknown table "${tableOrName}".`);
+            throw new Error(`${operation}: unknown table "${tableOrName}".`);
+        return table;
+    }
+    function selectSource(tableOrName, fields, distinct) {
+        const table = resolveSelectSource(tableOrName, distinct ? 'selectDistinct' : 'select');
         const query = new MySqlQuery(table, connection.current);
         if (is(table, Subquery)) {
             return distinct ? query.selectDistinct(table, fields) : query.select(table, fields);
@@ -1342,7 +1353,12 @@ function drizzleMySql(options) {
     function selectDistinct(table, fields) {
         return selectSource(table, fields, true);
     }
+    function selectCount(tableOrName, name) {
+        const table = resolveSelectSource(tableOrName, 'selectCount');
+        return new MySqlQuery(table, connection.current).selectCount(name);
+    }
     return {
+        selectCount: selectCount,
         select: select,
         selectDistinct: selectDistinct,
         asc,

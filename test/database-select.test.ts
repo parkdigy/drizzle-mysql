@@ -10,6 +10,69 @@ const u = db.a.users('u');
 
 afterAll(() => db.close());
 
+test('selectCount는 테이블과 별칭에서 조건을 적용한 행 개수 쿼리를 만든다', () => {
+  const query = db.query(users);
+  const byTable = query.selectCount().where((q) => q.gt({ id: 1 }));
+  const byAlias = db.selectCount(u).where((q) => {
+    const table: typeof u = q.t;
+    expect(table).toBe(u);
+    return q.gt({ id: 1 });
+  });
+  expect(query.selectCount(undefined).toSQL()).toEqual(query.selectCount().toSQL());
+  expect(db.selectCount(u, undefined).toSQL()).toEqual(db.selectCount(u).toSQL());
+  expect(query.selectCount().toSQL()).toEqual({ sql: 'select count(*) as `cnt` from `users`', params: [] });
+  expect(byTable.toSQL()).toEqual({
+    sql: 'select count(*) as `cnt` from `users` where `users`.`id` > ?',
+    params: [1],
+  });
+  expect(byAlias.toSQL()).toEqual({
+    sql: 'select count(*) as `cnt` from `users` `u` where `u`.`id` > ?',
+    params: [1],
+  });
+  expect(db.selectCount('users').where((q) => q.gt({ id: 1 })).toSQL()).toEqual(byTable.toSQL());
+  if (false) {
+    const row: { cnt: number } = {} as Awaited<typeof byAlias>[number];
+    // @ts-expect-error 집계 컬럼의 결과는 숫자다
+    const invalid: Awaited<typeof byTable>[number] = { cnt: '1' };
+    // @ts-expect-error 등록되지 않은 테이블 이름은 허용하지 않는다
+    db.selectCount('missing');
+    // @ts-expect-error 별칭 테이블에 없는 컬럼은 허용하지 않는다
+    db.selectCount(u).where((q) => q.gt({ missing: 1 }));
+    void [row, invalid];
+  }
+  expect(() => db.selectCount('missing' as 'users')).toThrow('selectCount: unknown table "missing".');
+});
+
+test('selectCount는 지정한 이름을 SQL 별칭과 결과 키로 사용한다', () => {
+  const named = db.query(users).selectCount('count_val');
+  const aliased = db.selectCount(u, 'count_val').where((q) => q.gt({ id: 1 }));
+  expect(named.toSQL()).toEqual({ sql: 'select count(*) as `count_val` from `users`', params: [] });
+  expect(aliased.toSQL()).toEqual({
+    sql: 'select count(*) as `count_val` from `users` `u` where `u`.`id` > ?',
+    params: [1],
+  });
+  expect(db.selectCount('users', 'count_val').toSQL()).toEqual(named.toSQL());
+  const source = named.as('totals');
+  expect(db.select(source, ['count_val']).toSQL().sql).toBe(
+    'select `count_val` from (select count(*) as `count_val` from `users`) `totals`'
+  );
+
+  if (false) {
+    const byTable: { count_val: number } = {} as Awaited<typeof named>[number];
+    const byAlias: { count_val: number } = {} as Awaited<typeof aliased>[number];
+    // @ts-expect-error 이름을 지정하면 결과에 기본 키 cnt는 포함되지 않는다
+    ({} as Awaited<typeof aliased>[number]).cnt;
+    const optionalName = Math.random() > 0.5 ? 'count_val' as const : undefined;
+    const optional = db.selectCount(u, optionalName);
+    type OptionalRow = Awaited<typeof optional>[number];
+    const defaultRow: OptionalRow = { cnt: 1 };
+    const namedRow: OptionalRow = { count_val: 1 };
+    // @ts-expect-error 선택 가능한 두 별칭 외의 키는 허용하지 않는다
+    const invalid: OptionalRow = { total: 1 };
+    void [byTable, byAlias, defaultRow, namedRow, invalid];
+  }
+});
+
 test('서브쿼리 표현식을 다른 결과 키로 선택하면 새 별칭과 디코더를 유지한다', () => {
   const source = db
     .select(u, { id: u.id, sales_amount: db.sqlNumber`sum(${u.id})` })

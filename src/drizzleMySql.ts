@@ -15,6 +15,7 @@ import { TableColumns } from './columns';
 import type { MySqlColumnName } from './@types';
 import {
   MySqlQuery,
+  type SelectCountFrom,
   type SelectFrom,
   type SelectInput,
   type ResolveSelectInput,
@@ -81,6 +82,10 @@ interface MySqlDatabaseHelpers<TSchema extends Record<string, MySqlTable>> exten
     source: TSource,
     ...args: TArgs
   ): SelectFrom<TSource, ResolveSubquerySelectInput<TSource, TArgs[0]>>;
+  selectCount<TSource extends (keyof TSchema & string) | MySqlTable, const TArgs extends [name?: string]>(
+    table: TSource,
+    ...args: TArgs
+  ): SelectCountFrom<SelectTable<TSchema, TSource>, TArgs[0]>;
   selectDistinct<
     TSource extends (keyof TSchema & string) | MySqlTable,
     const TArgs extends readonly [fields?: SelectInput<SelectTable<TSchema, TSource>>],
@@ -259,9 +264,16 @@ export function drizzleMySql<TSchema extends Record<string, MySqlTable>>(
   options: DrizzleMySqlOptions<TSchema>
 ): DrizzleMySql<TSchema> {
   const connection = createConnection(options);
-  function selectSource(tableOrName: string | MySqlTable | Subquery, fields: unknown, distinct: boolean): unknown {
+  function resolveSelectSource<TSource extends MySqlTable | Subquery>(
+    tableOrName: string | TSource,
+    operation: 'select' | 'selectDistinct' | 'selectCount'
+  ) {
     const table = typeof tableOrName === 'string' ? options.schema[tableOrName] : tableOrName;
-    if (!table) throw new Error(`${distinct ? 'selectDistinct' : 'select'}: unknown table "${tableOrName}".`);
+    if (!table) throw new Error(`${operation}: unknown table "${tableOrName}".`);
+    return table;
+  }
+  function selectSource(tableOrName: string | MySqlTable | Subquery, fields: unknown, distinct: boolean): unknown {
+    const table = resolveSelectSource(tableOrName, distinct ? 'selectDistinct' : 'select');
     const query = new MySqlQuery(table as MySqlTable, connection.current);
     if (is(table, Subquery)) {
       return distinct ? query.selectDistinct(table, fields as SubquerySelectInput<Subquery>) : query.select(table, fields as SubquerySelectInput<Subquery>);
@@ -274,7 +286,12 @@ export function drizzleMySql<TSchema extends Record<string, MySqlTable>>(
   function selectDistinct(table: string | MySqlTable | Subquery, fields?: unknown): unknown {
     return selectSource(table, fields, true);
   }
+  function selectCount(tableOrName: string | MySqlTable, name?: string) {
+    const table = resolveSelectSource(tableOrName, 'selectCount');
+    return new MySqlQuery(table, connection.current).selectCount(name);
+  }
   return {
+    selectCount: selectCount as MySqlDatabaseHelpers<TSchema>['selectCount'],
     select: select as MySqlDatabaseHelpers<TSchema>['select'],
     selectDistinct: selectDistinct as MySqlDatabaseHelpers<TSchema>['selectDistinct'],
     asc,
