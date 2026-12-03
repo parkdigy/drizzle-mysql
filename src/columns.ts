@@ -95,8 +95,12 @@ export type MySqlSelectedNamedColumns<
 /********************************************************************************************************************
  * MySqlColumnGroup
  * ******************************************************************************************************************/
-type MySqlColumnGroup = readonly [MySqlTable, ...string[]];
 type MySqlSubqueryFields<T extends Subquery> = T['_']['selectedFields'];
+type MySqlSubqueryColumnName<T extends Subquery> = keyof MySqlSubqueryFields<T> & string;
+type MySqlColumnGroup = readonly [MySqlTable | Subquery, ...string[]];
+type MySqlGroupColumnName<T extends MySqlColumnGroup[0]> = T extends Subquery
+  ? MySqlSubqueryColumnName<T>
+  : MySqlColumnSelectionName<Extract<T, MySqlTable>>;
 
 /********************************************************************************************************************
  * MySqlGroupColumns
@@ -105,7 +109,11 @@ type MySqlGroupColumns<G extends MySqlColumnGroup> = G extends readonly [infer T
   ? N extends readonly []
     ? MySqlSelectedTableColumns<T>
     : MySqlSelectedNamedColumns<T, Extract<N, readonly string[]>>
-  : never;
+  : G extends readonly [infer T extends Subquery, ...infer N]
+    ? N extends readonly []
+      ? MySqlSubqueryFields<T>
+      : Pick<MySqlSubqueryFields<T>, Extract<N[number], MySqlSubqueryColumnName<T>>>
+    : never;
 
 /********************************************************************************************************************
  * MySqlMergedGroupColumns
@@ -120,6 +128,10 @@ type MySqlMergedGroupColumns<G extends readonly MySqlColumnGroup[], Result = {}>
 /********************************************************************************************************************
  * MySqlTableColumns
  * ******************************************************************************************************************/
+export function TableColumns<T extends Subquery, N extends MySqlSubqueryColumnName<T>>(
+  // 튜플의 각 문자열에서 전체 컬럼명을 제안하고 반환 타입에는 입력한 이름만 남긴다.
+  group: readonly [T, ...(N | MySqlSubqueryColumnName<T>)[]]
+): Pick<MySqlSubqueryFields<T>, N>;
 export function TableColumns<
   A extends MySqlTable,
   const AN extends readonly MySqlColumnSelectionName<A>[],
@@ -383,69 +395,31 @@ export function TableColumns<const T extends readonly [MySqlColumn, ...MySqlColu
 ): MySqlSelectedColumns<T>;
 export function TableColumns<const G extends readonly [MySqlColumnGroup, ...MySqlColumnGroup[]]>(
   ...groups: G & {
-    [I in keyof G]: readonly [G[I][0], ...MySqlColumnSelectionName<G[I][0]>[]];
+    [I in keyof G]: readonly [G[I][0], ...MySqlGroupColumnName<G[I][0]>[]];
   }
 ): MySqlMergedGroupColumns<G>;
 export function TableColumns<T extends Subquery>(subquery: T): MySqlSubqueryFields<T>;
-export function TableColumns<T extends Subquery, N extends keyof MySqlSubqueryFields<T> & string>(
+export function TableColumns<T extends Subquery, N extends MySqlSubqueryColumnName<T>>(
   subquery: T,
-  // 앞선 선택 이름으로 자동완성 후보를 좁히지 않고 반환 타입에는 입력 이름만 반영한다.
-  ...names: (N | NoInfer<keyof MySqlSubqueryFields<T> & string>)[]
+  // 이미 선택한 N으로 후보를 좁히지 않고, 반환 타입에는 지정한 이름만 추론한다.
+  ...names: (N | NoInfer<MySqlSubqueryColumnName<T>>)[]
 ): Pick<MySqlSubqueryFields<T>, N>;
 export function TableColumns(
   first: MySqlTable | Subquery | MySqlColumn | readonly MySqlColumn[] | MySqlColumnGroup,
   ...rest: (MySqlColumn | string | MySqlColumnGroup)[]
 ): Record<string, MySqlColumn | SQL.Aliased> {
-  if (Array.isArray(first) && isTable(first[0])) {
+  if (isColumnGroup(first)) {
     const result: Record<string, MySqlColumn | SQL.Aliased> = {};
     for (const group of [first, ...rest]) {
-      if (!Array.isArray(group) || !isTable(group[0])) {
-        throw new Error('columns: expected a table/column-name tuple.');
+      if (!isColumnGroup(group)) {
+        throw new Error('columns: expected a table or subquery with column names in a tuple.');
       }
-      Object.assign(
-        result,
-        TableColumns(group[0] as MySqlTable, ...(group.slice(1) as MySqlColumnSelectionName<MySqlTable>[]))
-      );
+      const [source, ...names] = group;
+      Object.assign(result, selectSourceColumns(source, names));
     }
     return result;
   }
-  if (is(first, Subquery)) {
-    const subqueryFields = first._.selectedFields;
-    if (rest.length === 0) return subqueryFields as Record<string, MySqlColumn | SQL.Aliased>;
-    const selected: Record<string, MySqlColumn | SQL.Aliased> = {};
-    for (const selection of rest) {
-      if (typeof selection !== 'string') throw new Error('columns: expected a column name.');
-      const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
-      const name = (match?.[1] ?? selection).trim();
-      const alias = match?.[2]?.trim();
-      if (!Object.hasOwn(subqueryFields, name)) throw new Error(`columns: unknown column "${name}".`);
-      const field = subqueryFields[name] as MySqlColumn | SQL.Aliased;
-      if (alias) selected[alias] = sql`${field}`.as(alias);
-      else selected[name] = field;
-    }
-    return selected;
-  }
-  if (isTable(first)) {
-    const tableColumns = getTableColumns(first);
-    if (rest.length === 0)
-      return Object.fromEntries(Object.values(tableColumns).map((column) => [column.name, column]));
-    const selected: Record<string, MySqlColumn | SQL.Aliased> = {};
-    for (const selection of rest) {
-      if (typeof selection !== 'string') {
-        throw new Error('columns: expected a column name.');
-      }
-      const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
-      const name = (match?.[1] ?? selection).trim();
-      const alias = match?.[2]?.trim();
-      if (!Object.hasOwn(tableColumns, name)) {
-        throw new Error(`columns: unknown column "${name}".`);
-      }
-      const column = tableColumns[name]!;
-      if (alias) selected[alias] = sql`${column}`.as(alias);
-      else selected[column.name] = column;
-    }
-    return selected;
-  }
+  if (is(first, Subquery) || isTable(first)) return selectSourceColumns(first, rest);
 
   const columns = (Array.isArray(first) ? first : [first, ...rest]) as MySqlColumn[];
   return Object.fromEntries(
@@ -454,4 +428,36 @@ export function TableColumns(
       return [column.name, column];
     })
   );
+}
+
+function isColumnGroup(value: unknown): value is MySqlColumnGroup {
+  return Array.isArray(value) && (isTable(value[0]) || is(value[0], Subquery));
+}
+
+function selectSourceColumns(
+  source: MySqlTable | Subquery,
+  names: readonly unknown[]
+): Record<string, MySqlColumn | SQL.Aliased> {
+  const subquery = is(source, Subquery);
+  if (!subquery && names.length === 0) {
+    return Object.fromEntries(Object.values(getTableColumns(source)).map((column) => [column.name, column]));
+  }
+  const fields = (subquery ? source._.selectedFields : getTableColumns(source)) as Record<
+    string,
+    MySqlColumn | SQL.Aliased
+  >;
+  if (names.length === 0) return fields;
+
+  const selected: Record<string, MySqlColumn | SQL.Aliased> = {};
+  for (const selection of names) {
+    if (typeof selection !== 'string') throw new Error('columns: expected a column name.');
+    const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
+    const name = (match?.[1] ?? selection).trim();
+    const field = fields[name];
+    if (!Object.hasOwn(fields, name) || field === undefined) throw new Error(`columns: unknown column "${name}".`);
+    const alias = match?.[2]?.trim();
+    if (alias) selected[alias] = sql`${field}`.as(alias);
+    else selected[subquery ? name : (field as MySqlColumn).name] = field;
+  }
+  return selected;
 }

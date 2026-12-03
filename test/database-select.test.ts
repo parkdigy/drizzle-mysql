@@ -196,6 +196,30 @@ test('서브쿼리를 select의 기준으로 사용하고 선택한 컬럼만 �
   }
 });
 
+test('UNION 서브쿼리의 컬럼을 그룹 튜플에서 선택한다', () => {
+  const query = db.query(users);
+  const builder1 = query.select(['id', 'name']).where((q) => q.lt({ id: 5 }));
+  const builder2 = query.select(['id', 'name']).where((q) => q.gt({ id: 10 }));
+  const b = builder1.union(builder2).as('b');
+  const result = db.select(b, db.columns([b, 'id']));
+  expect(result.toSQL()).toEqual(db.select(b, db.columns(b, 'id')).toSQL());
+  expect(result.toSQL().sql).toMatch(/^select `id` from \(.* union .*\) `b`$/);
+  expect(result.toSQL().params).toEqual([5, 10]);
+  expect(db.columns([b])).toEqual(db.columns(b));
+  expect(db.columns([b, 'id'], [u, 'name'])).toEqual({ ...db.columns(b, 'id'), ...db.columns(u, 'name') });
+  if (false) {
+    const row: { id: number } = {} as Awaited<typeof result>[number];
+    const mixed: { id: typeof b.id; name: typeof u.name } = db.columns([b, 'id'], [u, 'name']);
+    // @ts-expect-error 선택하지 않은 컬럼은 결과에 포함되지 않는다
+    ({} as Awaited<typeof result>[number]).name;
+    // @ts-expect-error 서브쿼리에 없는 컬럼명은 허용하지 않는다
+    db.columns([b, 'missing']);
+    // @ts-expect-error 다른 그룹의 컬럼명을 서브쿼리에서 사용할 수 없다
+    db.columns([u, 'name'], [query.select(['id']).as('id_only'), 'name']);
+    void [row, mixed];
+  }
+});
+
 test('SQL 표현식 필드의 자동 별칭과 데이터 타입을 서브쿼리 조건에도 유지한다', () => {
   const aa = db
     .query(users)

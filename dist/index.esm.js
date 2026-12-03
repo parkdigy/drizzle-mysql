@@ -1,4 +1,4 @@
-import*as native from'drizzle-orm';import {sql,is,SQL,isTable,Subquery,getTableColumns,min as min$1,max as max$1,asc as asc$1,desc as desc$1,eq,and,count,or,defineRelations}from'drizzle-orm';export{asc,count,countDistinct,desc,exists,not,notExists}from'drizzle-orm';import mysql from'mysql2/promise';import {drizzle}from'drizzle-orm/mysql2';import {mysql2Codecs}from'drizzle-orm/mysql2/codecs';import {MySqlTable,mysqlTable as mysqlTable$1,alias as alias$1,getTableConfig,MySqlSelectBase,MySqlColumn}from'drizzle-orm/mysql-core';export{bigint,binary,blob,boolean,char,check,customType,date,datetime,decimal,double,float,foreignKey,index,int,json,longblob,longtext,mediumblob,mediumint,mediumtext,mysqlDatabase,mysqlEnum,mysqlSchema,mysqlTableCreator,mysqlView,primaryKey,real,serial,smallint,text,time,timestamp,tinyblob,tinyint,tinytext,unique,uniqueIndex,varbinary,varchar,year}from'drizzle-orm/mysql-core';import {AsyncLocalStorage}from'node:async_hooks';import {alias}from'drizzle-orm/mysql-core/alias';import {MySqlColumnBuilder}from'drizzle-orm/mysql-core/columns/common';function createMappedSql(decoder) {
+import*as native from'drizzle-orm';import {sql,is,SQL,Subquery,isTable,getTableColumns,min as min$1,max as max$1,asc as asc$1,desc as desc$1,eq,and,count,or,defineRelations}from'drizzle-orm';export{asc,count,countDistinct,desc,exists,not,notExists}from'drizzle-orm';import mysql from'mysql2/promise';import {drizzle}from'drizzle-orm/mysql2';import {mysql2Codecs}from'drizzle-orm/mysql2/codecs';import {MySqlTable,mysqlTable as mysqlTable$1,alias as alias$1,getTableConfig,MySqlSelectBase,MySqlColumn}from'drizzle-orm/mysql-core';export{bigint,binary,blob,boolean,char,check,customType,date,datetime,decimal,double,float,foreignKey,index,int,json,longblob,longtext,mediumblob,mediumint,mediumtext,mysqlDatabase,mysqlEnum,mysqlSchema,mysqlTableCreator,mysqlView,primaryKey,real,serial,smallint,text,time,timestamp,tinyblob,tinyint,tinytext,unique,uniqueIndex,varbinary,varchar,year}from'drizzle-orm/mysql-core';import {AsyncLocalStorage}from'node:async_hooks';import {alias}from'drizzle-orm/mysql-core/alias';import {MySqlColumnBuilder}from'drizzle-orm/mysql-core/columns/common';function createMappedSql(decoder) {
     return (first, ...values) => {
         const expression = Array.isArray(first)
             ? sql(first, ...values)
@@ -255,66 +255,53 @@ function max(expression) {
     };
     return conditions;
 }function TableColumns(first, ...rest) {
-    if (Array.isArray(first) && isTable(first[0])) {
+    if (isColumnGroup(first)) {
         const result = {};
         for (const group of [first, ...rest]) {
-            if (!Array.isArray(group) || !isTable(group[0])) {
-                throw new Error('columns: expected a table/column-name tuple.');
+            if (!isColumnGroup(group)) {
+                throw new Error('columns: expected a table or subquery with column names in a tuple.');
             }
-            Object.assign(result, TableColumns(group[0], ...group.slice(1)));
+            const [source, ...names] = group;
+            Object.assign(result, selectSourceColumns(source, names));
         }
         return result;
     }
-    if (is(first, Subquery)) {
-        const subqueryFields = first._.selectedFields;
-        if (rest.length === 0)
-            return subqueryFields;
-        const selected = {};
-        for (const selection of rest) {
-            if (typeof selection !== 'string')
-                throw new Error('columns: expected a column name.');
-            const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
-            const name = (match?.[1] ?? selection).trim();
-            const alias = match?.[2]?.trim();
-            if (!Object.hasOwn(subqueryFields, name))
-                throw new Error(`columns: unknown column "${name}".`);
-            const field = subqueryFields[name];
-            if (alias)
-                selected[alias] = sql `${field}`.as(alias);
-            else
-                selected[name] = field;
-        }
-        return selected;
-    }
-    if (isTable(first)) {
-        const tableColumns = getTableColumns(first);
-        if (rest.length === 0)
-            return Object.fromEntries(Object.values(tableColumns).map((column) => [column.name, column]));
-        const selected = {};
-        for (const selection of rest) {
-            if (typeof selection !== 'string') {
-                throw new Error('columns: expected a column name.');
-            }
-            const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
-            const name = (match?.[1] ?? selection).trim();
-            const alias = match?.[2]?.trim();
-            if (!Object.hasOwn(tableColumns, name)) {
-                throw new Error(`columns: unknown column "${name}".`);
-            }
-            const column = tableColumns[name];
-            if (alias)
-                selected[alias] = sql `${column}`.as(alias);
-            else
-                selected[column.name] = column;
-        }
-        return selected;
-    }
+    if (is(first, Subquery) || isTable(first))
+        return selectSourceColumns(first, rest);
     const columns = (Array.isArray(first) ? first : [first, ...rest]);
     return Object.fromEntries(columns.map((column) => {
         if (typeof column === 'string' || Array.isArray(column))
             throw new Error('columns: expected a column object.');
         return [column.name, column];
     }));
+}
+function isColumnGroup(value) {
+    return Array.isArray(value) && (isTable(value[0]) || is(value[0], Subquery));
+}
+function selectSourceColumns(source, names) {
+    const subquery = is(source, Subquery);
+    if (!subquery && names.length === 0) {
+        return Object.fromEntries(Object.values(getTableColumns(source)).map((column) => [column.name, column]));
+    }
+    const fields = (subquery ? source._.selectedFields : getTableColumns(source));
+    if (names.length === 0)
+        return fields;
+    const selected = {};
+    for (const selection of names) {
+        if (typeof selection !== 'string')
+            throw new Error('columns: expected a column name.');
+        const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
+        const name = (match?.[1] ?? selection).trim();
+        const field = fields[name];
+        if (!Object.hasOwn(fields, name) || field === undefined)
+            throw new Error(`columns: unknown column "${name}".`);
+        const alias = match?.[2]?.trim();
+        if (alias)
+            selected[alias] = sql `${field}`.as(alias);
+        else
+            selected[subquery ? name : field.name] = field;
+    }
+    return selected;
 }const policies = new WeakMap();
 for (const [method, policy] of Object.entries({
     insertBlocked: { insert: 'blocked' },

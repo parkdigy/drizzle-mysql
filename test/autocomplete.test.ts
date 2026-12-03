@@ -523,6 +523,22 @@ test.each(['../src/index', '../dist/index'])(
     subqueryFields.name;
     // @ts-expect-error 선택되지 않은 서브쿼리 컬럼은 허용하지 않는다
     db.columns(j, 'extra0');
+    const builder1 = query.select(['id', 'name']).where((q) => q.lt({ id: 5 }));
+    const builder2 = query.select(['id', 'name']).where((q) => q.gt({ id: 10 }));
+    const unionSource = builder1.union(builder2).as('b');
+    // @ts-expect-error 서브쿼리 튜플의 첫 컬럼 자동완성용 미완성 컬럼명
+    db.select(unionSource, db.columns([unionSource, '/*unionGroupFirst*/']));
+    // @ts-expect-error 다음 컬럼도 전체 선택 컬럼에서 자동완성한다
+    db.select(unionSource, db.columns([unionSource, 'id', '/*unionGroupNext*/']));
+    const unionId = db.columns([unionSource, 'id']);
+    const unionBoth = db.columns([unionSource, 'id', 'name']);
+    const unionIdField: typeof unionSource.id = unionId.id;
+    const unionNameField: typeof unionSource.name = unionBoth.name;
+    // @ts-expect-error 튜플에서 선택하지 않은 컬럼은 결과에 포함하지 않는다
+    unionId.name;
+    // @ts-expect-error 서브쿼리에 노출되지 않은 컬럼은 허용하지 않는다
+    db.columns([unionSource, 'extra0']);
+    void [unionIdField, unionNameField];
     const selected = query.select({ renamed: 'id' });
     const merged = query.select([query.columns('id'), { label: table199.name }]);
     const aliased = query.select(a, ['id', 'name as displayName']);
@@ -598,6 +614,8 @@ test.each(['../src/index', '../dist/index'])(
         subqueryFirst: ['id', 'name'],
         subqueryNext: ['id', 'name'],
         subqueryThird: ['id', 'name'],
+        unionGroupFirst: ['id', 'name'],
+        unionGroupNext: ['id', 'name'],
         query: ['id', 'name'],
         condition: ['id', 'name'],
         queryEq: ['id'],

@@ -186,6 +186,15 @@ const recent = user.select().innerJoin(recentUsers, (q) => q.eq({ id: q.t.id }))
 const recentId = user.select(db.columns(recentUsers, 'id')).innerJoin(recentUsers, db.eq(recentUsers.id, users.id));
 ```
 
+그룹 튜플 `[서브쿼리, 컬럼명, …]`에서도 서브쿼리가 노출한 컬럼을 선택할 수 있습니다.
+
+```ts
+const first = db.select('users', ['id', 'name']).where(q => q.lt({ id: 5 }));
+const second = db.select('users', ['id', 'name']).where(q => q.gt({ id: 10 }));
+const b = first.union(second).as('b');
+const rows = await db.select(b, db.columns([b, 'id']));
+```
+
 선택 배열에는 서브쿼리의 컬럼과 스칼라 서브쿼리를 함께 넣을 수 있습니다. 스칼라 서브쿼리는 컬럼 하나를 선택해야 하며, 조회한 행이 없으면 해당 결과는 `null`입니다.
 
 ```ts

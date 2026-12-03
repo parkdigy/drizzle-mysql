@@ -255,66 +255,53 @@ function max(expression) {
     };
     return conditions;
 }function TableColumns(first, ...rest) {
-    if (Array.isArray(first) && native.isTable(first[0])) {
+    if (isColumnGroup(first)) {
         const result = {};
         for (const group of [first, ...rest]) {
-            if (!Array.isArray(group) || !native.isTable(group[0])) {
-                throw new Error('columns: expected a table/column-name tuple.');
+            if (!isColumnGroup(group)) {
+                throw new Error('columns: expected a table or subquery with column names in a tuple.');
             }
-            Object.assign(result, TableColumns(group[0], ...group.slice(1)));
+            const [source, ...names] = group;
+            Object.assign(result, selectSourceColumns(source, names));
         }
         return result;
     }
-    if (native.is(first, native.Subquery)) {
-        const subqueryFields = first._.selectedFields;
-        if (rest.length === 0)
-            return subqueryFields;
-        const selected = {};
-        for (const selection of rest) {
-            if (typeof selection !== 'string')
-                throw new Error('columns: expected a column name.');
-            const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
-            const name = (match?.[1] ?? selection).trim();
-            const alias = match?.[2]?.trim();
-            if (!Object.hasOwn(subqueryFields, name))
-                throw new Error(`columns: unknown column "${name}".`);
-            const field = subqueryFields[name];
-            if (alias)
-                selected[alias] = native.sql `${field}`.as(alias);
-            else
-                selected[name] = field;
-        }
-        return selected;
-    }
-    if (native.isTable(first)) {
-        const tableColumns = native.getTableColumns(first);
-        if (rest.length === 0)
-            return Object.fromEntries(Object.values(tableColumns).map((column) => [column.name, column]));
-        const selected = {};
-        for (const selection of rest) {
-            if (typeof selection !== 'string') {
-                throw new Error('columns: expected a column name.');
-            }
-            const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
-            const name = (match?.[1] ?? selection).trim();
-            const alias = match?.[2]?.trim();
-            if (!Object.hasOwn(tableColumns, name)) {
-                throw new Error(`columns: unknown column "${name}".`);
-            }
-            const column = tableColumns[name];
-            if (alias)
-                selected[alias] = native.sql `${column}`.as(alias);
-            else
-                selected[column.name] = column;
-        }
-        return selected;
-    }
+    if (native.is(first, native.Subquery) || native.isTable(first))
+        return selectSourceColumns(first, rest);
     const columns = (Array.isArray(first) ? first : [first, ...rest]);
     return Object.fromEntries(columns.map((column) => {
         if (typeof column === 'string' || Array.isArray(column))
             throw new Error('columns: expected a column object.');
         return [column.name, column];
     }));
+}
+function isColumnGroup(value) {
+    return Array.isArray(value) && (native.isTable(value[0]) || native.is(value[0], native.Subquery));
+}
+function selectSourceColumns(source, names) {
+    const subquery = native.is(source, native.Subquery);
+    if (!subquery && names.length === 0) {
+        return Object.fromEntries(Object.values(native.getTableColumns(source)).map((column) => [column.name, column]));
+    }
+    const fields = (subquery ? source._.selectedFields : native.getTableColumns(source));
+    if (names.length === 0)
+        return fields;
+    const selected = {};
+    for (const selection of names) {
+        if (typeof selection !== 'string')
+            throw new Error('columns: expected a column name.');
+        const match = /^(.+?)\s+as\s+(.+)$/i.exec(selection.trim());
+        const name = (match?.[1] ?? selection).trim();
+        const field = fields[name];
+        if (!Object.hasOwn(fields, name) || field === undefined)
+            throw new Error(`columns: unknown column "${name}".`);
+        const alias = match?.[2]?.trim();
+        if (alias)
+            selected[alias] = native.sql `${field}`.as(alias);
+        else
+            selected[subquery ? name : field.name] = field;
+    }
+    return selected;
 }const policies = new WeakMap();
 for (const [method, policy] of Object.entries({
     insertBlocked: { insert: 'blocked' },

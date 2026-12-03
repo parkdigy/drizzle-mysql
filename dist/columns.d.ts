@@ -61,12 +61,14 @@ export type MySqlSelectedNamedColumns<T extends MySqlTable, N extends readonly s
 /********************************************************************************************************************
  * MySqlColumnGroup
  * ******************************************************************************************************************/
-type MySqlColumnGroup = readonly [MySqlTable, ...string[]];
 type MySqlSubqueryFields<T extends Subquery> = T['_']['selectedFields'];
+type MySqlSubqueryColumnName<T extends Subquery> = keyof MySqlSubqueryFields<T> & string;
+type MySqlColumnGroup = readonly [MySqlTable | Subquery, ...string[]];
+type MySqlGroupColumnName<T extends MySqlColumnGroup[0]> = T extends Subquery ? MySqlSubqueryColumnName<T> : MySqlColumnSelectionName<Extract<T, MySqlTable>>;
 /********************************************************************************************************************
  * MySqlGroupColumns
  * ******************************************************************************************************************/
-type MySqlGroupColumns<G extends MySqlColumnGroup> = G extends readonly [infer T extends MySqlTable, ...infer N] ? N extends readonly [] ? MySqlSelectedTableColumns<T> : MySqlSelectedNamedColumns<T, Extract<N, readonly string[]>> : never;
+type MySqlGroupColumns<G extends MySqlColumnGroup> = G extends readonly [infer T extends MySqlTable, ...infer N] ? N extends readonly [] ? MySqlSelectedTableColumns<T> : MySqlSelectedNamedColumns<T, Extract<N, readonly string[]>> : G extends readonly [infer T extends Subquery, ...infer N] ? N extends readonly [] ? MySqlSubqueryFields<T> : Pick<MySqlSubqueryFields<T>, Extract<N[number], MySqlSubqueryColumnName<T>>> : never;
 /********************************************************************************************************************
  * MySqlMergedGroupColumns
  * ******************************************************************************************************************/
@@ -79,6 +81,7 @@ type MySqlMergedGroupColumns<G extends readonly MySqlColumnGroup[], Result = {}>
 /********************************************************************************************************************
  * MySqlTableColumns
  * ******************************************************************************************************************/
+export declare function TableColumns<T extends Subquery, N extends MySqlSubqueryColumnName<T>>(group: readonly [T, ...(N | MySqlSubqueryColumnName<T>)[]]): Pick<MySqlSubqueryFields<T>, N>;
 export declare function TableColumns<A extends MySqlTable, const AN extends readonly MySqlColumnSelectionName<A>[], B extends MySqlTable, const BN extends readonly MySqlColumnSelectionName<B>[], C extends MySqlTable, const CN extends readonly MySqlColumnSelectionName<C>[], D extends MySqlTable, const DN extends readonly MySqlColumnSelectionName<D>[], E extends MySqlTable, const EN extends readonly MySqlColumnSelectionName<E>[], F extends MySqlTable, const FN extends readonly MySqlColumnSelectionName<F>[], G extends MySqlTable, const GN extends readonly MySqlColumnSelectionName<G>[], H extends MySqlTable, const HN extends readonly MySqlColumnSelectionName<H>[], I extends MySqlTable, const IN extends readonly MySqlColumnSelectionName<I>[], J extends MySqlTable, const JN extends readonly MySqlColumnSelectionName<J>[]>(a: readonly [A, ...AN], b: readonly [B, ...BN], c: readonly [C, ...CN], d: readonly [D, ...DN], e: readonly [E, ...EN], f: readonly [F, ...FN], g: readonly [G, ...GN], h: readonly [H, ...HN], i: readonly [I, ...IN], j: readonly [J, ...JN]): MySqlMergedGroupColumns<readonly [
     readonly [A, ...AN],
     readonly [B, ...BN],
@@ -139,8 +142,8 @@ export declare function TableColumns<T extends MySqlTable, N extends string>(tab
 export declare function TableColumns<const T extends readonly MySqlColumn[]>(columns: T): MySqlSelectedColumns<T>;
 export declare function TableColumns<const T extends readonly [MySqlColumn, ...MySqlColumn[]]>(...columns: T): MySqlSelectedColumns<T>;
 export declare function TableColumns<const G extends readonly [MySqlColumnGroup, ...MySqlColumnGroup[]]>(...groups: G & {
-    [I in keyof G]: readonly [G[I][0], ...MySqlColumnSelectionName<G[I][0]>[]];
+    [I in keyof G]: readonly [G[I][0], ...MySqlGroupColumnName<G[I][0]>[]];
 }): MySqlMergedGroupColumns<G>;
 export declare function TableColumns<T extends Subquery>(subquery: T): MySqlSubqueryFields<T>;
-export declare function TableColumns<T extends Subquery, N extends keyof MySqlSubqueryFields<T> & string>(subquery: T, ...names: (N | NoInfer<keyof MySqlSubqueryFields<T> & string>)[]): Pick<MySqlSubqueryFields<T>, N>;
+export declare function TableColumns<T extends Subquery, N extends MySqlSubqueryColumnName<T>>(subquery: T, ...names: (N | NoInfer<MySqlSubqueryColumnName<T>>)[]): Pick<MySqlSubqueryFields<T>, N>;
 export {};
