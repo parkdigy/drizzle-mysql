@@ -507,13 +507,21 @@ type SubqueryFieldsQuery<T extends Subquery> = {
     max<N extends keyof T['_']['selectedFields'] & string>(name: N): SQL<SubqueryFieldData<T['_']['selectedFields'][N]> | null>;
     max<TResult>(name: keyof T['_']['selectedFields'] & string): SQL<TResult>;
 };
-export type SubquerySelectInput<T extends Subquery> = readonly (FieldInput | (keyof T['_']['selectedFields'] & string))[] | Record<string, FieldSet[string] | (keyof T['_']['selectedFields'] & string) | SQLWrapper> | ((query: SubqueryFieldsQuery<T>) => FieldSet | readonly FieldInput[]);
+type SubquerySelection<T extends Subquery> = Record<string, FieldSet[string] | SourceColumnName<T> | SQLWrapper>;
+type SubqueryFieldInput<T extends Subquery> = SubquerySelection<T> | false | undefined;
+export type SubquerySelectInput<T extends Subquery> = readonly (SubqueryFieldInput<T> | SourceColumnName<T>)[] | SubquerySelection<T> | ((query: SubqueryFieldsQuery<T>) => SubquerySelection<T> | readonly SubqueryFieldInput<T>[]);
 export type ResolveSubquerySelectInput<T extends Subquery, V> = Extract<ResolvedSubqueryInput<T, V>, FieldSet | undefined>;
-type ResolvedSubqueryInput<T extends Subquery, V> = V extends undefined ? undefined : V extends (...args: never[]) => infer R ? R extends readonly FieldInput[] ? MergeFields<R> : Extract<R, FieldSet> : V extends readonly unknown[] ? MergeFields<{
-    [I in keyof V]: V[I] extends keyof T['_']['selectedFields'] ? Extract<Pick<T['_']['selectedFields'], V[I]>, FieldSet> : Extract<V[I], FieldInput>;
-}> : {
-    [K in keyof V]: V[K] extends keyof T['_']['selectedFields'] ? T['_']['selectedFields'][V[K]] : V[K] extends MySqlColumn | SQL | SQL.Aliased ? V[K] : V[K] extends SQLWrapper<infer D> ? SQL.Aliased<D> : Extract<V[K], FieldSet[string]>;
-};
+type ResolvedSubqueryInput<T extends Subquery, V> = V extends undefined ? undefined : V extends (...args: never[]) => infer R ? ResolvedSubqueryInput<T, R> : V extends readonly unknown[] ? MergeFields<{
+    [I in keyof V]: ResolveSubqueryField<T, V[I]>;
+}> : ResolveSubqueryField<T, V>;
+type ResolveSubqueryField<T extends Subquery, V> = V extends SourceColumnName<T> ? Extract<Pick<T['_']['selectedFields'], V>, FieldSet> : V extends SubquerySelection<T> ? Extract<{
+    [K in keyof V]: ResolveSubqueryFieldValue<T, V[K]>;
+}, FieldSet> : Extract<V, FieldInput>;
+type ResolveSubqueryFieldValue<T extends Subquery, V> = V extends SourceColumnName<T> ? T['_']['selectedFields'][V] : V extends FieldSet[string] ? V : V extends SQLWrapper<infer D> ? V extends {
+    _: {
+        result: unknown;
+    };
+} ? SQL.Aliased<SelectBuilderFieldData<V> | null> : SQL.Aliased<D> : never;
 type SubqueryFieldData<F> = F extends MySqlColumn ? F['_']['data'] | (F['_']['notNull'] extends true ? never : null) : F extends SQL<infer D> | SQL.Aliased<infer D> ? D : unknown;
 type SubqueryValues<T extends Subquery> = {
     [K in keyof T['_']['selectedFields']]?: SubqueryFieldData<T['_']['selectedFields'][K]> | SQLWrapper;

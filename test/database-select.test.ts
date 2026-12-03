@@ -225,6 +225,35 @@ test('SQL 표현식 필드의 자동 별칭과 데이터 타입을 서브쿼리 
 });
 
 
+test('서브쿼리의 컬럼과 스칼라 조회를 선택 배열에서 함께 사용할 수 있다', () => {
+  const query = db.query(users);
+  const b = query.select((q) => q.columns('id', 'name')).as('b');
+  const scalar = query.select(query.columns('id')).limit(1);
+  const mixed = db.select(b, [db.columns(b, 'id'), { aa: scalar }]);
+  const expected = {
+    sql: 'select `id`, (select `id` from `users` limit ?) as `aa` from (select `id`, `name` from `users`) `b`',
+    params: [1],
+  };
+  expect(mixed.toSQL()).toEqual(expected);
+  expect(query.select(b, (q) => [q.columns('id'), { aa: scalar }]).toSQL()).toEqual(expected);
+  expect(db.selectDistinct(b, ['id', { aa: scalar }]).toSQL()).toEqual({
+    ...expected,
+    sql: expected.sql.replace('select ', 'select distinct '),
+  });
+  const aliased = mixed.as('mixed');
+  expect(db.select(aliased, ['aa']).toSQL().sql).toBe('select `aa` from (' + expected.sql + ') `mixed`');
+
+  if (false) {
+    type Row = Awaited<typeof mixed>[number];
+    const row: Row = { id: 1, aa: null };
+    const result: { id: number; aa: number | null } = {} as Row;
+    // @ts-expect-error 스칼라 조회 결과는 문자열이 될 수 없다
+    const invalid: Row = { id: 1, aa: 'wrong' };
+    void [row, result, invalid];
+  }
+});
+
+
 test.each([false, true])('다중 JOIN에서 래퍼를 중복 적용하지 않는다 (distinct=%s)', (distinct) => {
   const query = distinct ? db.query(users).selectDistinct(u, ['id']) : db.select(u, ['id']);
   let joinCallbackCalls = 0;

@@ -186,6 +186,16 @@ const recent = user.select().innerJoin(recentUsers, (q) => q.eq({ id: q.t.id }))
 const recentId = user.select(db.columns(recentUsers, 'id')).innerJoin(recentUsers, db.eq(recentUsers.id, users.id));
 ```
 
+선택 배열에는 서브쿼리의 컬럼과 스칼라 서브쿼리를 함께 넣을 수 있습니다. 스칼라 서브쿼리는 컬럼 하나를 선택해야 하며, 조회한 행이 없으면 해당 결과는 `null`입니다.
+
+```ts
+const b = db.select('users', ['id', 'name']).as('b');
+const rows = await db.select(b, [
+  db.columns(b, 'id'),
+  { aa: db.select('users', ['id']).limit(1) },
+]);
+```
+
 `min`과 `max`는 컬럼 객체 또는 스키마 속성명으로 집계 필드를 만듭니다. `select`와 `find`의 선택 객체에서 사용할 수 있습니다.
 
 ```ts
