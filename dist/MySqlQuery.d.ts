@@ -415,7 +415,7 @@ type SelectJoinMethods<TTable extends MySqlTable | Subquery, TSelection extends 
     rightJoin<TCurrent, TJoinedTable extends Joinable>(this: TCurrent, table: TJoinedTable, on: JoinCondition<TTable, TSelection, TJoinedTable>): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'right', TQuery>>;
     crossJoin<TCurrent, TJoinedTable extends Joinable>(this: TCurrent, table: TJoinedTable): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'cross', TQuery>>;
 };
-export type SelectCountFrom<TTable extends MySqlTable, TName extends string | undefined> = SelectFrom<TTable, TName extends string ? Record<TName, CountSelection> : {
+export type SelectCountFrom<TTable extends MySqlTable | Subquery, TName extends string | undefined> = SelectFrom<TTable, TName extends string ? Record<TName, CountSelection> : {
     cnt: CountSelection;
 }>;
 export type SelectFrom<TTable extends MySqlTable | Subquery, TSelection extends FieldSet | undefined> = Omit<SelectQueryBase<TTable, TSelection>, 'where' | 'having' | 'groupBy' | 'orderBy' | 'limit' | 'offset' | '$dynamic' | 'union' | 'unionAll' | 'intersect' | 'except' | keyof SelectJoinMethods<TTable, TSelection>> & SelectJoinMethods<TTable, TSelection> & SelectClauseMethods<TTable, TSelection> & {

@@ -1741,7 +1741,7 @@ type SelectJoinMethods<
   ): PreserveSelectClauses<TCurrent, JoinedSelect<TTable, TSelection, TJoinedTable, 'cross', TQuery>>;
 };
 
-export type SelectCountFrom<TTable extends MySqlTable, TName extends string | undefined> = SelectFrom<
+export type SelectCountFrom<TTable extends MySqlTable | Subquery, TName extends string | undefined> = SelectFrom<
   TTable,
   TName extends string ? Record<TName, CountSelection> : { cnt: CountSelection }
 >;

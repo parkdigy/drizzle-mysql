@@ -102,6 +102,8 @@ const countRows = await user.selectCount().where(q => q.gt({ id: 1 }));
 const namedCountRows = await user.selectCount('count_val').where(q => q.gt({ id: 1 }));
 const u = db.a.users('u');
 const aliasedCountQuery = db.selectCount(u, 'count_val').where(q => q.gt({ id: 1 }));
+const source = db.select(u, ['id']).where(q => q.gt({ id: 1 })).as('source');
+const subqueryCount = db.selectCount(source);
 ```
 
 `select`의 첫 인자로 `.as()`가 반환한 서브쿼리도 전달할 수 있습니다. 서브쿼리에서 선택한 컬럼만 외부 조회에 사용할 수 있습니다.

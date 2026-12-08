@@ -1372,6 +1372,8 @@ function drizzleMySql(options) {
     }
     function selectCount(tableOrName, name) {
         const table = resolveSelectSource(tableOrName, 'selectCount');
+        if (native.is(table, native.Subquery))
+            return select(table, { [name ?? 'cnt']: native.count() });
         return new MySqlQuery(table, connection.current).selectCount(name);
     }
     return {

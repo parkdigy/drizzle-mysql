@@ -10,6 +10,25 @@ const u = db.a.users('u');
 
 afterAll(() => db.close());
 
+test('selectCount는 서브쿼리와 UNION 결과를 집계한다', () => {
+  const source = db.query(users).select(['id']).where(q => q.gt({ id: 2 })).as('b');
+  const result = db.selectCount(source, 'total').where(q => q.lt({ id: 7 }));
+  expect(result.toSQL()).toEqual({ sql: 'select count(*) as `total` from (select `id` from `users` where `users`.`id` > ?) `b` where `b`.`id` < ?', params: [2, 7] });
+  expect(db.selectCount(source).toSQL().params).toEqual([2]);
+  const other = db.select(users, ['id']).where(q => q.lt({ id: 4 }));
+  const combined = db.select(users, ['id']).where(q => q.gt({ id: 8 })).union(other).as('combined');
+  const nested = db.select(combined, ['id']).as('nested');
+  expect(db.selectCount(nested).toSQL().params).toEqual([8, 4]);
+  if (false) {
+    const row: { total: number } = {} as Awaited<typeof result>[number];
+    // @ts-expect-error 결과 키는 지정한 이름만 사용한다
+    ({} as Awaited<typeof result>[number]).cnt;
+    // @ts-expect-error 서브쿼리가 선택하지 않은 컬럼은 조건에 쓸 수 없다
+    db.selectCount(source).where(q => q.eq({ missing: 1 }));
+    void row;
+  }
+});
+
 test('selectCount는 테이블과 별칭에서 조건을 적용한 행 개수 쿼리를 만든다', () => {
   const query = db.query(users);
   const byTable = query.selectCount().where((q) => q.gt({ id: 1 }));

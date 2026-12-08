@@ -41,6 +41,8 @@ type SelectTable<TSchema, TSource> = TSource extends MySqlTable
     ? Extract<TSchema[TSource], MySqlTable>
     : never;
 
+type CountSource<TSchema, TSource> = TSource extends Subquery ? TSource : SelectTable<TSchema, TSource>;
+
 interface MySqlDatabaseHelpers<TSchema extends Record<string, MySqlTable>> extends MySqlNativeHelpers {
   s: TSchema;
   a: MySqlAliases<TSchema>;
@@ -82,10 +84,10 @@ interface MySqlDatabaseHelpers<TSchema extends Record<string, MySqlTable>> exten
     source: TSource,
     ...args: TArgs
   ): SelectFrom<TSource, ResolveSubquerySelectInput<TSource, TArgs[0]>>;
-  selectCount<TSource extends (keyof TSchema & string) | MySqlTable, const TArgs extends [name?: string]>(
+  selectCount<TSource extends (keyof TSchema & string) | MySqlTable | Subquery, const TArgs extends [name?: string]>(
     table: TSource,
     ...args: TArgs
-  ): SelectCountFrom<SelectTable<TSchema, TSource>, TArgs[0]>;
+  ): SelectCountFrom<CountSource<TSchema, TSource>, TArgs[0]>;
   selectDistinct<
     TSource extends (keyof TSchema & string) | MySqlTable,
     const TArgs extends readonly [fields?: SelectInput<SelectTable<TSchema, TSource>>],
@@ -298,8 +300,9 @@ export function drizzleMySql<TSchema extends Record<string, MySqlTable>>(
   function selectDistinct(table: string | MySqlTable | Subquery, fields?: unknown): unknown {
     return selectSource(table, fields, true);
   }
-  function selectCount(tableOrName: string | MySqlTable, name?: string) {
+  function selectCount(tableOrName: string | MySqlTable | Subquery, name?: string) {
     const table = resolveSelectSource(tableOrName, 'selectCount');
+    if (is(table, Subquery)) return select(table, { [name ?? 'cnt']: count() });
     return new MySqlQuery(table, connection.current).selectCount(name);
   }
   return {
