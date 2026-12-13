@@ -18,4 +18,4 @@ function createMappedSql<TValue>(decoder: (value: unknown) => TValue): MappedSql
 
 export const sqlNumber = createMappedSql(Number);
 export const sqlString = createMappedSql(String);
-export const sqlBoolean = createMappedSql((value) => value === true || value !== 0);
+export const sqlBoolean = createMappedSql((value) => Boolean(value));

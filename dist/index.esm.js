@@ -10,7 +10,7 @@ import*as native from'drizzle-orm';import {sql,is,SQL,Subquery,isTable,getTableC
 }
 const sqlNumber = createMappedSql(Number);
 const sqlString = createMappedSql(String);
-const sqlBoolean = createMappedSql((value) => value === true || value !== 0);function coalesce(first, second, decoder) {
+const sqlBoolean = createMappedSql((value) => Boolean(value));function coalesce(first, second, decoder) {
     const expression = sql `coalesce(${first}, ${second})`;
     return decoder === undefined ? expression : expression.mapWith(decoder);
 }
