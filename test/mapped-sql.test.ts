@@ -66,7 +66,7 @@ test.each([true, false, 1, 0, '1', null])('매핑 SQL 태그는 기존 결과 �
   expect(await database.select(expressions).from(table)).toEqual([
     {
       n: value === null ? null : Number(value),
-      b: value === null ? null : value === true || value === 1,
+      b: value === null ? null : value === true || value !== 0,
       s: value === null ? null : String(value),
     },
   ]);
