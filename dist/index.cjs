@@ -184,6 +184,20 @@ function max(expression) {
     const optionalOperator = (original) => ((...args) => args.slice(1).some((value) => value === undefined)
         ? undefined
         : Reflect.apply(original, undefined, args));
+    const rangeOperator = (operator, join = 'and') => {
+        const original = native__namespace[operator];
+        const direct = ((left, first, second) => {
+            const bounds = Array.isArray(first) && second === undefined ? first : undefined;
+            if (bounds) {
+                if (bounds.length !== 2)
+                    throw new Error(`${operator}: expected two bounds.`);
+                return bounds.some((value) => value === undefined) ? undefined : original(left, bounds[0], bounds[1]);
+            }
+            return first === undefined || second === undefined ? undefined : original(left, first, second);
+        });
+        return extendOperator(direct, objectOperator(operator, join));
+    };
+    const directNullOperator = (operator) => (...values) => native__namespace.or(...values.filter((value) => value !== undefined).map((value) => native__namespace[operator](value)));
     const nullOperator = (operator, join = 'and') => ((table, input) => {
         const names = typeof input === 'string' ? [input] : input === undefined ? [] : input;
         if (!Array.isArray(names))
@@ -220,36 +234,36 @@ function max(expression) {
     const conditions = {
         eq: binaryOperator('eq'),
         ne: binaryOperator('ne'),
-        orEq: objectOperator('eq', 'or'),
-        orNe: objectOperator('ne', 'or'),
+        orEq: extendOperator(optionalOperator(native__namespace.eq), objectOperator('eq', 'or')),
+        orNe: extendOperator(optionalOperator(native__namespace.ne), objectOperator('ne', 'or')),
         gt: binaryOperator('gt'),
         gte: binaryOperator('gte'),
         lt: binaryOperator('lt'),
         lte: binaryOperator('lte'),
         inArray: extendOperator(optionalOperator(native__namespace.inArray), objectOperator('inArray')),
         notInArray: extendOperator(optionalOperator(native__namespace.notInArray), objectOperator('notInArray')),
-        between: extendOperator(optionalOperator(native__namespace.between), objectOperator('between')),
-        notBetween: extendOperator(optionalOperator(native__namespace.notBetween), objectOperator('notBetween')),
+        between: rangeOperator('between'),
+        notBetween: rangeOperator('notBetween'),
         like: extendOperator(optionalOperator(native__namespace.like), objectOperator('like')),
         notLike: extendOperator(optionalOperator(native__namespace.notLike), objectOperator('notLike')),
         ilike: extendOperator(optionalOperator((column, pattern) => insensitivePattern(column, pattern)), objectOperator('ilike')),
         notIlike: extendOperator(optionalOperator((column, pattern) => insensitivePattern(column, pattern, true)), objectOperator('notIlike')),
         isNull: extendOperator(native__namespace.isNull, nullOperator('isNull')),
         isNotNull: extendOperator(native__namespace.isNotNull, nullOperator('isNotNull')),
-        orGt: objectOperator('gt', 'or'),
-        orGte: objectOperator('gte', 'or'),
-        orLt: objectOperator('lt', 'or'),
-        orLte: objectOperator('lte', 'or'),
-        orInArray: objectOperator('inArray', 'or'),
-        orNotInArray: objectOperator('notInArray', 'or'),
-        orBetween: objectOperator('between', 'or'),
-        orNotBetween: objectOperator('notBetween', 'or'),
-        orLike: objectOperator('like', 'or'),
-        orNotLike: objectOperator('notLike', 'or'),
-        orIlike: objectOperator('ilike', 'or'),
-        orNotIlike: objectOperator('notIlike', 'or'),
-        orIsNull: nullOperator('isNull', 'or'),
-        orIsNotNull: nullOperator('isNotNull', 'or'),
+        orGt: extendOperator(optionalOperator(native__namespace.gt), objectOperator('gt', 'or')),
+        orGte: extendOperator(optionalOperator(native__namespace.gte), objectOperator('gte', 'or')),
+        orLt: extendOperator(optionalOperator(native__namespace.lt), objectOperator('lt', 'or')),
+        orLte: extendOperator(optionalOperator(native__namespace.lte), objectOperator('lte', 'or')),
+        orInArray: extendOperator(optionalOperator(native__namespace.inArray), objectOperator('inArray', 'or')),
+        orNotInArray: extendOperator(optionalOperator(native__namespace.notInArray), objectOperator('notInArray', 'or')),
+        orBetween: rangeOperator('between', 'or'),
+        orNotBetween: rangeOperator('notBetween', 'or'),
+        orLike: extendOperator(optionalOperator(native__namespace.like), objectOperator('like', 'or')),
+        orNotLike: extendOperator(optionalOperator(native__namespace.notLike), objectOperator('notLike', 'or')),
+        orIlike: extendOperator(optionalOperator((column, pattern) => insensitivePattern(column, pattern)), objectOperator('ilike', 'or')),
+        orNotIlike: extendOperator(optionalOperator((column, pattern) => insensitivePattern(column, pattern, true)), objectOperator('notIlike', 'or')),
+        orIsNull: extendOperator(directNullOperator('isNull'), nullOperator('isNull', 'or')),
+        orIsNotNull: extendOperator(directNullOperator('isNotNull'), nullOperator('isNotNull', 'or')),
         and: logicalOperator('and'),
         or: logicalOperator('or'),
     };

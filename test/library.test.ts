@@ -729,3 +729,38 @@ test('col API는 연결, 쿼리 및 선택 콜백에 제공된다', () => {
   expect('columns' in q).toBe(false);
   expect(q.select(fields => { expect('col' in fields).toBe(true); expect('columns' in fields).toBe(false); return fields.col('id'); }).toSQL().sql).toContain('`id`');
 });
+
+test('OR 및 범위 조건에서 SQL 표현식을 직접 받는다', () => {
+  const left = db.sql`coalesce(${user.id}, ${0})`;
+  const right = db.sql`${3}`;
+  const cases = [
+    [db.orIsNull(left, right), ' is null', [0, 3]],
+    [db.orIsNotNull(left, right), ' is not null', [0, 3]],
+    [db.orEq(left, right), ' = ', [0, 3]],
+    [db.orNe(left, right), ' <> ', [0, 3]],
+    [db.orGt(left, right), ' > ', [0, 3]],
+    [db.orGte(left, right), ' >= ', [0, 3]],
+    [db.orLt(left, right), ' < ', [0, 3]],
+    [db.orLte(left, right), ' <= ', [0, 3]],
+    [db.orLike(left, right), ' like ', [0, 3]],
+    [db.orNotLike(left, right), ' not like ', [0, 3]],
+    [db.orIlike(left, right), ' like ', [0, 3]],
+    [db.orNotIlike(left, right), ' not like ', [0, 3]],
+    [db.orInArray(left, [right]), ' in ', [0, 3]],
+    [db.orNotInArray(left, [right]), ' not in ', [0, 3]],
+    [db.between(left, [right, db.sql`${5}`]), ' between ', [0, 3, 5]],
+    [db.notBetween(left, [right, db.sql`${5}`]), ' not between ', [0, 3, 5]],
+    [db.orBetween(left, [right, db.sql`${5}`]), ' between ', [0, 3, 5]],
+    [db.orNotBetween(left, [right, db.sql`${5}`]), ' not between ', [0, 3, 5]],
+  ] as const;
+  for (const [condition, fragment, params] of cases) {
+    const built = db.query(user).select().where(condition).toSQL();
+    expect(built.sql).toContain(fragment);
+    expect(built.params).toEqual(params);
+  }
+  expect(db.orIsNull(left, right)?.queryChunks).toBeDefined();
+  expect(db.orIsNull()).toBeUndefined();
+  expect(db.orGt(left, undefined)).toBeUndefined();
+  expect(db.orBetween(left, [undefined, 5])).toBeUndefined();
+  expect(db.between(left, 1, 5)).toBeDefined();
+});

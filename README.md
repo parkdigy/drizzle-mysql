@@ -405,6 +405,8 @@ user.select().where((q) => q.orLike({ name: '%홍%', email: '%example.com' }));
 user.and({ orEq: { id: 1, name: '홍길동' }, gt: { age: 20 } });
 ```
 
+OR 조건은 객체 형식 외에도 `db.orEq(expression, value)`처럼 SQL 표현식을 직접 받을 수 있습니다. `orIsNull`과 `orIsNotNull`은 여러 SQL 표현식을 받아 각각의 NULL 조건을 OR로 결합합니다. `between`, `notBetween`과 OR 변형은 `db.between(표현식, [하한, 상한])` 형식도 지원합니다. 직접 비교하는 OR 함수 하나는 대응하는 단일 비교 조건을 생성합니다.
+
 지원하는 OR 조건은 `orEq`, `orNe`, `orGt`, `orGte`, `orLt`, `orLte`, `orInArray`, `orNotInArray`, `orBetween`, `orNotBetween`, `orLike`, `orNotLike`, `orIlike`, `orNotIlike`, `orIsNull`, `orIsNotNull`입니다. 각 함수는 대응하는 일반 조건과 같은 입력 및 검증 규칙을 사용하며, `orBetween`은 각 컬럼의 두 경계 비교를 `AND`로 유지한 채 컬럼 그룹 사이를 `OR`로 결합합니다. `and`와 `or` 조건 객체 안에서도 사용할 수 있습니다.
 
 #### Drizzle 컬럼 연산자와 함께 사용
