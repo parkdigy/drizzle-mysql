@@ -427,7 +427,7 @@ const count = await user.count(columnCondition);
 
 ### 별칭과 조인
 
-`db.a`는 연결에 전달한 스키마의 테이블별 별칭 생성 함수입니다. 별칭 테이블은 선택 및 조건식에 사용할 수 있습니다. `select`가 반환하는 Drizzle 빌더에서 조인을 이어서 작성할 수 있습니다.
+`db.a.users('u')`처럼 테이블 하나의 별칭을 만들거나, `db.a({ users: 'u', posts: 'p' })`처럼 스키마 키와 별칭을 객체로 전달해 여러 테이블의 별칭을 한 번에 만들 수 있습니다. 객체 호출은 지정한 별칭을 키로 반환하며, 한 호출 안의 별칭은 서로 달라야 합니다.
 
 ```ts
 const u = db.a.users('u');
@@ -435,9 +435,12 @@ const rows = await user
   .select(u, ['id', 'name'])
   .where(db.eq(u, { name: '홍길동' }));
 
-const userPosts = await user
-  .select()
-  .leftJoin(posts, db.eq(users.id, posts.user_id));
+const { u: author, p } = db.a({ users: 'u', posts: 'p' });
+const userPosts = await db
+  .select(author)
+  .leftJoin(p, db.eq(author.id, p.user_id));
+
+const { u1, u2 } = db.a({ users: ['u1', 'u2'] }); // 같은 테이블의 별칭 여러 개
 ```
 
 기본 별칭은 스키마 키의 첫 글자와 대문자 위치를 기준으로 만듭니다. 예를 들어 `userProfile`의 기본 별칭은 `up`이며, `db.a.userProfile('profile')`처럼 직접 지정할 수도 있습니다.

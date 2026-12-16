@@ -10,6 +10,43 @@ const u = db.a.users('u');
 
 afterAll(() => db.close());
 
+test('여러 테이블의 별칭을 한 번에 만들고 별칭 이름으로 구조 분해한다', () => {
+  const posts = mysqlTable('posts', { userId: int('user_id'), title: varchar('title', { length: 100 }) });
+  const logs = mysqlTable('logs', { ownerId: int('owner_id') });
+  const localDb = drizzleMySql({ url: '', schema: { users, posts, logs } });
+  const { u, p, l, l2 } = localDb.a({ users: 'u', posts: 'p', logs: ['l', 'l2'] });
+  const query = localDb.select(u, { id: u.id, title: p.title })
+    .innerJoin(p, localDb.eq(u.id, p.userId))
+    .innerJoin(l, localDb.eq(u.id, l.ownerId))
+    .where(localDb.eq(u.id, 7));
+  expect(query.toSQL()).toEqual({
+    sql: 'select `u`.`id`, `p`.`title` from `users` `u` inner join `posts` `p` on `u`.`id` = `p`.`user_id` inner join `logs` `l` on `u`.`id` = `l`.`owner_id` where `u`.`id` = ?',
+    params: [7],
+  });
+  expect(localDb.select(localDb.a.users(), ['id']).toSQL().sql).toBe('select `id` from `users` `u`');
+  expect(localDb.select(localDb.a.users('author'), ['id']).toSQL().sql).toBe('select `id` from `users` `author`');
+  expect(localDb.select(l2, ['ownerId']).toSQL().sql).toBe('select `owner_id` from `logs` `l2`');
+  expect(localDb.a({})).toEqual({});
+  expect(() => localDb.a({ users: 'u', posts: 'u' })).toThrow('a: duplicate alias "u".');
+  expect(() => localDb.a({ missing: 'm' } as never)).toThrow('a: unknown table "missing".');
+  expect(() => localDb.a({ users: 1 } as never)).toThrow('a: expected a string alias for table "users".');
+  if (false) {
+    const userAlias: 'u' = u.id._.tableName;
+    const postAlias: 'p' = p.title._.tableName;
+    const logAlias: 'l' = l.ownerId._.tableName;
+    const secondLogAlias: 'l2' = l2.ownerId._.tableName;
+    void [userAlias, postAlias, logAlias, secondLogAlias];
+    const invalidTables = { users: 'u', missing: 'm' };
+    // @ts-expect-error 연결에 등록되지 않은 테이블은 지정할 수 없다.
+    localDb.a(invalidTables);
+    // @ts-expect-error 별칭은 문자열이어야 한다.
+    localDb.a({ users: undefined });
+    // @ts-expect-error 다른 테이블의 컬럼은 별칭 테이블에 포함되지 않는다.
+    void u.title;
+  }
+  void localDb.close();
+});
+
 test('selectCount는 서브쿼리와 UNION 결과를 집계한다', () => {
   const source = db.query(users).select(['id']).where(q => q.gt({ id: 2 })).as('b');
   const result = db.selectCount(source, 'total').where(q => q.lt({ id: 7 }));

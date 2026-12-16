@@ -89,7 +89,30 @@ function max(expression) {
     /********************************************************************************************************************
      * alias
      * ******************************************************************************************************************/
-    const alias$1 = Object.fromEntries(Object.keys(schema).map((tableName) => [tableName, createAlias(tableName)]));
+    const alias$1 = (aliases) => {
+        const tables = new Map();
+        for (const [tableName, input] of Object.entries(aliases)) {
+            if (!Object.hasOwn(schema, tableName))
+                throw new Error(`a: unknown table "${tableName}".`);
+            const names = Array.isArray(input) ? input : [input];
+            for (const name of names) {
+                if (typeof name !== 'string')
+                    throw new Error(`a: expected a string alias for table "${tableName}".`);
+                if (tables.has(name))
+                    throw new Error(`a: duplicate alias "${name}".`);
+                tables.set(name, createAlias(tableName)(name));
+            }
+        }
+        return Object.fromEntries(tables);
+    };
+    for (const tableName of Object.keys(schema)) {
+        Object.defineProperty(alias$1, tableName, {
+            value: createAlias(tableName),
+            enumerable: true,
+            configurable: true,
+            writable: true,
+        });
+    }
     return alias$1;
 }function createConditions(schema) {
     const resolveTable = (table) => {
